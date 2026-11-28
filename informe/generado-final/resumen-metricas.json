@@ -1,0 +1,20 @@
+{
+  "generatedAt": "2026-11-28T01:07:05.086Z",
+  "datasets": {
+    "node": {
+      "path": "cluster\\resultados-node.csv",
+      "sha256": "04A18832742CD7B5281F2BD93484C9B169EE3BFFF8BDD2F1A875EF0A6B1DE789",
+      "lines": 10
+    },
+    "openmp": {
+      "path": "cluster\\resultados-c-openmp-local.csv",
+      "sha256": "AC5AAABC8835444332E1E7E74B0816E4F737C46E0BD860F3E09F5AE1723F661A",
+      "lines": 4
+    },
+    "mpi": {
+      "path": "cluster\\resultados-c-mpi-local.csv",
+      "sha256": "F8886F51F6204BEC42AE81AD452BE042C08069A80FEABC42D3451CBE71A14141",
+      "lines": 7
+    }
+  }
+}

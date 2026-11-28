@@ -1,0 +1,6 @@
+\addplot[dashed,gray,thick] coordinates {(1,100) (2,100) (4,100)};\addlegendentry{Ideal (100\,\%)}
+\addplot[mark=triangle*,thick,orange!85!black] coordinates {(1,85.0200) (2,84.7500) (4,76.3600)};\addlegendentry{Fuerte: Node.js \texttt{message}}
+\addplot[mark=square*,thick,blue!75!black] coordinates {(1,93.0100) (2,90.3200) (4,81.9000)};\addlegendentry{Fuerte: Node.js \texttt{shared}}
+\addplot[mark=o,thick,dashed,cyan!70!black] coordinates {(1,100.0000) (2,98.7900) (4,86.3500)};\addlegendentry{D\'ebil: Node.js \texttt{shared}}
+\addplot[mark=*,thick,green!55!black] coordinates {(1,100.0000) (2,98.2514) (4,88.5194)};\addlegendentry{Fuerte: C + OpenMP}
+\addplot[mark=diamond*,thick,red!75!black] coordinates {(1,100.0000) (2,96.5300) (4,88.9207)};\addlegendentry{Fuerte: C + MPI (\texttt{1x1,2x1,4x1})}

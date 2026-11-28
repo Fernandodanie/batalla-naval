@@ -1,0 +1,6 @@
+\addplot[dashed,gray,thick] coordinates {(1,1) (2,2) (4,4)};\addlegendentry{Ideal ($S=p$)}
+\addplot[mark=triangle*,thick,orange!85!black] coordinates {(1,0.8502) (2,1.6951) (4,3.0545)};\addlegendentry{Node.js \texttt{message} ($2\cdot 10^6$)}
+\addplot[mark=square*,thick,blue!75!black] coordinates {(1,0.9301) (2,1.8063) (4,3.2761)};\addlegendentry{Node.js \texttt{shared} ($2\cdot 10^6$)}
+\addplot[mark=*,thick,green!55!black] coordinates {(1,1.0000) (2,1.9650) (4,3.5408)};\addlegendentry{C + OpenMP ($4\cdot 10^6$)}
+\addplot[mark=diamond*,thick,red!75!black] coordinates {(1,1.0000) (2,1.9306) (4,3.5568)};\addlegendentry{C + MPI \texttt{1x1,2x1,4x1} ($4\cdot 10^6$)}
+\addplot[only marks,mark=star,mark size=3pt,purple!80!black] coordinates {(4,3.4783)};\addlegendentry{C + MPI+OMP \texttt{2x2} ($4\cdot 10^6$)}

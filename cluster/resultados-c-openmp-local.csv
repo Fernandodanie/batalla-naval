@@ -1,0 +1,4 @@
+experimento,familia,escenario_size,samples_N,parts_K,seed,reps_por_serie,series_count,hosts_fisicos,ranks_mpi,threads_solicitados,omp_thread_limit,p_efectivos,topologia,t1_base_ms,serie1_ms,serie2_ms,serie3_ms,tp_median_ms,tp_mean_ms,tp_stdev_ms,tp_cv_pct,tp_min_ms,tp_max_ms,speedup,eficiencia,eficiencia_pct,karp_flatt,accepted,checksum,exact_match_node
+strong,c-openmp,20,4000000,16,1,7,3,1,1,16,1,1,1x1,1822.19,1863.53,1822.19,1792.34,1822.19,1826.02,35.7492,1.9578,1792.34,1863.53,1,1,100,,3998987,3093756868,true
+strong,c-openmp,20,4000000,16,1,7,3,1,1,16,2,2,1x2,1822.19,985.92,924.56,927.31,927.31,945.93,34.6596,3.6641,924.56,985.92,1.965,0.9825,98.2514,0.0178,3998987,3093756868,true
+strong,c-openmp,20,4000000,16,1,7,3,1,1,16,4,4,1x4,1822.19,529.15,514.63,513.82,514.63,519.2,8.6265,1.6615,513.82,529.15,3.5408,0.8852,88.5194,0.0432,3998987,3093756868,true
