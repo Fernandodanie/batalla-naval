@@ -2,7 +2,7 @@
 
 > **Entrega Académica Final — Hito 3 (TEL-420 Sistemas Paralelos, UAJMS — Yacuiba):**
 > **Autores:** Fernando Daniel Cruz Zarate y Rodrigo Ojeda Serrano · **Docente:** Ing. Elias Cassal Baldiviezo
-> - 📄 **Artículo Científico IEEE (PDF, 9 páginas):** [`docs/informe-final-equipoXX.pdf`](docs/informe-final-equipoXX.pdf) y [`informe/articulo-ieee-final.pdf`](informe/articulo-ieee-final.pdf) (fuente LaTeX: [`informe/articulo-ieee-final.tex`](informe/articulo-ieee-final.tex), bibliografía: [`informe/refs-final.bib`](informe/refs-final.bib))
+> - 📄 **Artículo Científico IEEE (PDF, 9 páginas):** [`docs/informe-final-equipo01.pdf`](docs/informe-final-equipo01.pdf) y [`informe/articulo-ieee-final.pdf`](informe/articulo-ieee-final.pdf) (fuente LaTeX: [`informe/articulo-ieee-final.tex`](informe/articulo-ieee-final.tex), bibliografía: [`informe/refs-final.bib`](informe/refs-final.bib))
 > - ⚙️ **Entrada Académica Reproducible Unificada:** [`./scripts/benchmark.sh`](scripts/benchmark.sh) (y contenedor aislado [`Dockerfile.academic`](Dockerfile.academic))
 > - 📘 **Guía de Reproducibilidad y Metodología:** [`docs/REPRODUCIBILIDAD-HITO3.md`](docs/REPRODUCIBILIDAD-HITO3.md)
 > - 🖥️ **Presentación Interactiva de Defensa (10 min):** [`docs/presentacion-hito3.html`](docs/presentacion-hito3.html)
