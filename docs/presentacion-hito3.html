@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Defensa Hito 3 — Batalla Naval: Motor Monte Carlo Paralelo (TEL-420 UAJMS)</title>
+<style>
+  :root {
+    --bg-deep: #07111e;
+    --bg-panel: #0d1f33;
+    --bg-card: #122942;
+    --border-navy: #234b73;
+    --accent-cyan: #38bdf8;
+    --accent-gold: #f59e0b;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --accent-purple: #a855f7;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    --font-mono: 'Consolas', 'Fira Code', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 50% 15%, #102a45 0%, var(--bg-deep) 75%);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 28px;
+    background: rgba(7, 17, 30, 0.92);
+    border-bottom: 1px solid var(--border-navy);
+    font-size: 0.84rem;
+    letter-spacing: 0.04em;
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+  }
+  .brand span.badge {
+    background: rgba(56, 189, 248, 0.15);
+    border: 1px solid var(--accent-cyan);
+    color: var(--accent-cyan);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+  }
+  .meta-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--text-muted);
+  }
+  .timer-pill {
+    background: var(--bg-card);
+    border: 1px solid var(--border-navy);
+    color: var(--accent-gold);
+    font-family: var(--font-mono);
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  main.deck {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  section.slide {
+    position: absolute;
+    inset: 0;
+    padding: 20px 42px 14px 42px;
+    display: none;
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+  section.slide.active {
+    display: flex;
+    animation: fadeIn 0.22s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .slide-kicker {
+    color: var(--accent-gold);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 3px;
+  }
+  h1.hero-title {
+    font-size: 1.95rem;
+    line-height: 1.22;
+    color: #ffffff;
+    margin-bottom: 14px;
+    border-left: 5px solid var(--accent-cyan);
+    padding-left: 16px;
+  }
+  h2.slide-title {
+    font-size: 1.45rem;
+    color: #ffffff;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--border-navy);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h2.slide-title span.time-budget {
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    color: var(--accent-cyan);
+    font-weight: 400;
+  }
+  h3 {
+    font-size: 1.0rem;
+    color: var(--accent-cyan);
+    margin-bottom: 6px;
+  }
+  p, li {
+    font-size: 0.92rem;
+    line-height: 1.44;
+    color: var(--text-main);
+  }
+  ul, ol {
+    padding-left: 20px;
+  }
+  li { margin-bottom: 5px; }
+  code, .mono {
+    font-family: var(--font-mono);
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    color: #7dd3fc;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.88em;
+  }
+  pre {
+    background: #060d17;
+    border: 1px solid var(--border-navy);
+    border-left: 3px solid var(--accent-cyan);
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: #e2e8f0;
+    overflow-x: auto;
+    margin-top: 5px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    flex: 1;
+    align-content: start;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    align-content: start;
+  }
+  .card {
+    background: rgba(18, 41, 66, 0.82);
+    border: 1px solid var(--border-navy);
+    border-radius: 8px;
+    padding: 11px 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  }
+  .card.highlight-gold { border-left: 4px solid var(--accent-gold); }
+  .card.highlight-cyan { border-left: 4px solid var(--accent-cyan); }
+  .card.highlight-green { border-left: 4px solid var(--accent-green); }
+  .card.highlight-purple { border-left: 4px solid var(--accent-purple); }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .kpi {
+    background: rgba(13, 31, 51, 0.95);
+    border: 1px solid var(--border-navy);
+    border-top: 3px solid var(--accent-cyan);
+    border-radius: 6px;
+    padding: 10px 14px;
+    text-align: center;
+  }
+  .kpi.gold { border-top-color: var(--accent-gold); }
+  .kpi.green { border-top-color: var(--accent-green); }
+  .kpi.purple { border-top-color: var(--accent-purple); }
+  .kpi .val {
+    font-size: 1.62rem;
+    font-weight: 800;
+    color: #ffffff;
+    font-family: var(--font-mono);
+  }
+  .kpi .lbl {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  table.sci-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    margin-top: 4px;
+  }
+  table.sci-table th {
+    background: rgba(35, 75, 115, 0.55);
+    color: var(--accent-cyan);
+    text-align: left;
+    padding: 4px 7px;
+    border-bottom: 2px solid var(--border-navy);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  table.sci-table td {
+    padding: 4px 7px;
+    border-bottom: 1px solid rgba(35, 75, 115, 0.4);
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  table.sci-table tr.best-row td {
+    background: rgba(34, 197, 94, 0.14);
+    font-weight: 700;
+    color: #86efac;
+  }
+  table.sci-table td.num, table.sci-table th.num {
+    text-align: right;
+    font-family: var(--font-mono);
+  }
+  .formula-box {
+    background: rgba(6, 13, 23, 0.85);
+    border: 1px solid var(--border-navy);
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    color: #fde68a;
+    margin: 7px 0;
+    text-align: center;
+  }
+  .notes-drawer {
+    display: none;
+    background: rgba(6, 13, 23, 0.96);
+    border-top: 2px solid var(--accent-gold);
+    padding: 8px 42px;
+    font-size: 0.85rem;
+    color: #fde68a;
+  }
+  body.show-notes .notes-drawer { display: block; }
+  footer.bottombar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 28px;
+    background: rgba(7, 17, 30, 0.95);
+    border-top: 1px solid var(--border-navy);
+    font-size: 0.8rem;
+  }
+  .nav-btns {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  button.btn {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-navy);
+    padding: 4px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+  button.btn:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+  }
+  .progress-track {
+    flex: 1;
+    max-width: 340px;
+    height: 6px;
+    background: var(--bg-card);
+    border-radius: 3px;
+    overflow: hidden;
+    margin: 0 18px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+    width: 10%;
+    transition: width 0.2s ease;
+  }
+  .chart-svg {
+    width: 100%;
+    height: auto;
+    max-height: 255px;
+    background: #060e1a;
+    border: 1px solid var(--border-navy);
+    border-radius: 6px;
+    padding: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span>⚓ BATALLA NAVAL · HITO 3</span>
+    <span class="badge">TEL-420 SISTEMAS PARALELOS · UAJMS</span>
+  </div>
+  <div class="meta-right">
+    <span>Autores: <strong>Fernando Daniel Cruz Zarate</strong> &amp; <strong>Rodrigo Ojeda Serrano</strong></span>
+    <span class="timer-pill" id="timerBtn" title="Clic para iniciar/pausar cronómetro de defensa">⏱ 00:00 / 20:00</span>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+
+  <!-- SLIDE 1: PORTADA Y CONTEXTO REGIONAL -->
+  <section class="slide active" data-notes="Minuto 0:00-1:00 (Fernando). Presentar a ambos autores, al docente Ing. Elias Cassal Baldiviezo y contextualizar el proyecto en Yacuiba (Gran Chaco, UAJMS).">
+    <div class="slide-kicker">Universidad Autónoma Juan Misael Saracho (UAJMS) · FIRNT · Carrera de Ingeniería Informática · Yacuiba</div>
+    <h1 class="hero-title">Evaluación Experimental de un Motor Monte Carlo Paralelo (Node.js Worker Threads, OpenMP y MPI+OpenMP) con Particionamiento Determinista Fijo (K = 16): Caso Batalla Naval</h1>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="val">K = 16</div>
+        <div class="lbl">Particiones lógicas fijas (Mulberry32 + Fibonacci)</div>
+      </div>
+      <div class="kpi gold">
+        <div class="val">3,28×</div>
+        <div class="lbl">Speedup Node.js SharedArrayBuffer (4 workers)</div>
+      </div>
+      <div class="kpi green">
+        <div class="val">3,54×</div>
+        <div class="lbl">Speedup C + OpenMP (4 hilos, E = 88,52 %)</div>
+      </div>
+      <div class="kpi purple">
+        <div class="val">3,56×</div>
+        <div class="lbl">Speedup C + MPI+OpenMP (4×1, E = 88,92 %)</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card highlight-cyan">
+        <h3>Autores y Datos Académicos</h3>
+        <ul>
+          <li><strong>Autores:</strong> Fernando Daniel Cruz Zarate y Rodrigo Ojeda Serrano</li>
+          <li><strong>Asignatura:</strong> TEL-420 — Sistemas Paralelos</li>
+          <li><strong>Docente:</strong> Ing. Elias Cassal Baldiviezo</li>
+          <li><strong>Institución:</strong> Facultad de Ingeniería de Recursos Naturales y Tecnología (FIRNT — UAJMS), Campus Universitario Zona Limitas, Yacuiba, Tarija, Bolivia.</li>
+        </ul>
+      </div>
+      <div class="card highlight-gold">
+        <h3>Contexto Regional (Yacuiba y Gran Chaco)</h3>
+        <ul>
+          <li>Yacuiba se ubica a ~3 km de la frontera con Argentina; economía basada en comercio fronterizo e hidrocarburos (BCB, 2015).</li>
+          <li><strong>Censo INE 2012:</strong> 91 998 habitantes urbanos y 147 478 en la provincia Gran Chaco (+26,79 % de crecimiento intercensal 2001–2012).</li>
+          <li><strong>Propósito educativo:</strong> Dotar a Ingeniería Informática (UAJMS) de un laboratorio vivo que integre historia regional (Guerra del Chaco) y cómputo paralelo riguroso.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: PROBLEMA Y ARQUITECTURA EN DOS NIVELES -->
+  <section class="slide" data-notes="Minuto 1:00-2:00 (Fernando). Explicar las dos dificultades clásicas (microkernels aislados vs semillas acopladas a p) y los dos niveles de arquitectura + distinción Dell OptiPlex 7010 vs nodo experimental real.">
+    <div class="slide-kicker">Secciones I y III del Artículo IEEE</div>
+    <h2 class="slide-title">Planteamiento del Problema y Arquitectura en Dos Niveles <span class="time-budget">Min. 01:00 – 02:00</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-cyan">
+        <h3>Dos problemas frecuentes en prácticas de paralelismo</h3>
+        <ol>
+          <li><strong>Desconexión arquitectónica:</strong> Se evalúan microkernels sintéticos sin aplicación real, o bien apps web concurrentes sin carga intensiva de CPU.</li>
+          <li><strong>Violación de equivalencia del trabajo en Monte Carlo:</strong> El benchmark original (<code>bench-parallel.js</code>) acoplaba el número de trozos al número de hilos (<em>p</em>), cambiando las subsecuencias pseudoaleatorias evaluadas al variar <em>p</em> = 1, 2, 4.</li>
+        </ol>
+        <h3 style="margin-top:10px;">Infraestructura Prevista vs. Nodo Experimental Medido</h3>
+        <ul>
+          <li><strong>Infraestructura de referencia del laboratorio:</strong> Clúster Beowulf de PCs <strong>Dell OptiPlex 7010</strong> en red Ethernet estrella (1 rank MPI/nodo × hilos OpenMP) + contenedores Docker.</li>
+          <li><strong>Nodo experimental real medido (<code>hosts_fisicos = 1</code>):</strong> Estación <strong>Intel Core i5-4460</strong> (4 núcleos físicos / 4 hilos lógicos a 3,20 GHz, 15,90 GiB RAM). <em>No se inventan mediciones multinodo no ejecutadas.</em></li>
+        </ul>
+      </div>
+
+      <div class="card highlight-gold">
+        <h3>Arquitectura Modular Implementada</h3>
+        <pre>
+┌──────────────────┐  HTTP/WS  ┌───────────────────────┐  Prisma  ┌────────────┐
+│ Cliente Web/PWA  │◄─────────►│ Servidor Node.js      │◄────────►│ PostgreSQL │
+│ (HTML5, Canvas)  │           │ (Event Loop: Salas)   │          │ (Docker)   │
+└──────────────────┘           └───────────┬───────────┘          └────────────┘
+                                           │ delega IA Experta
+                                           ▼
+                     ┌───────────────────────────────────────────┐
+                     │ Nivel 1: AiPool (Node.js worker_threads)  │
+                     │ Prioridad live > batch · Modos:           │
+                     │  • message (postMessage + transfer)       │
+                     │  • shared  (SharedArrayBuffer + Atomics)  │
+                     └─────────────────────┬─────────────────────┘
+                                           │ Mismo PRNG Mulberry32
+                                           │ K = 16 particiones (checksum 32-bit)
+                                           ▼
+                     ┌───────────────────────────────────────────┐
+                     │ Nivel 2: Kernels Nativos C99 (mc_core.h)  │
+                     │  • montecarlo_omp (OpenMP memoria comp.)  │
+                     │  • montecarlo_mpi (Híbrido MPI + OpenMP)  │
+                     └───────────────────────────────────────────┘</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: MARCO TEÓRICO: FLYNN, LOGP Y HOCKNEY -->
+  <section class="slide" data-notes="Minuto 2:00-3:00 (Rodrigo). Explicar la clasificación MIMD/SPMD en Flynn, el modelo LogP (L, o, g, P) y el modelo de Hockney aplicado a MPI_Reduce de 1600 bytes.">
+    <div class="slide-kicker">Sección II del Artículo IEEE</div>
+    <h2 class="slide-title">Marco Teórico: Taxonomía de Flynn y Modelos LogP / Hockney <span class="time-budget">Min. 02:00 – 03:00</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-cyan">
+        <h3>Taxonomía de Flynn y Modelos de Memoria</h3>
+        <table class="sci-table">
+          <thead>
+            <tr><th>Subsistema</th><th>Flynn</th><th>Memoria</th><th>Mecanismo de Reducción</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Secuencial JS</td><td>SISD</td><td>Privada (1 hilo V8)</td><td>Acumulación directa en vector</td></tr>
+            <tr><td>Node <code>message</code></td><td>MIMD / SPMD</td><td>Privada por isolate</td><td>Transferencia <code>ArrayBuffer</code> + suma</td></tr>
+            <tr><td>Node <code>shared</code></td><td>MIMD / SPMD</td><td>Compartida (<code>SAB</code>)</td><td>Buffer privado + <code>Atomics.add</code></td></tr>
+            <tr><td>C + OpenMP</td><td>MIMD / SPMD</td><td>Compartida (<code>libgomp</code>)</td><td>Buffer local + <code>#pragma omp atomic</code></td></tr>
+            <tr><td>C + MPI + OMP</td><td>MIMD / SPMD</td><td>Híbrida (ranks×hilos)</td><td><code>omp atomic</code> + <code>MPI_Reduce</code></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:10px;">Todas las variantes paralelas siguen el paradigma <strong>SPMD</strong> (<em>Single Program, Multiple Data</em>): cada trabajador ejecuta la misma función de muestreo sobre un subconjunto disjunto de las <em>K</em> = 16 particiones.</p>
+      </div>
+
+      <div class="card highlight-purple">
+        <h3>Modelos de Comunicación: LogP y Hockney</h3>
+        <ul>
+          <li><strong>Modelo LogP (Culler et al., 1993):</strong> Caracteriza la red mediante latencia <em>L</em>, sobrecarga de CPU <em>o</em> (<em>overhead</em>), brecha mínima <em>g</em> (<em>gap</em>) y procesadores <em>P</em>.</li>
+          <li><strong>Modelo lineal de Hockney (1994):</strong> Para mensajes de longitud <em>m</em> bytes:
+            <div class="formula-box">T_msg(m) = α + m / β</div>
+          </li>
+          <li><strong>Costo de reducción colectiva (<code>MPI_Reduce</code>):</strong> Para un tablero 20 × 20 (<em>n</em>² = 400 enteros de 32 bits, <em>m</em> = 4<em>n</em>² = 1 600 B fijo e independiente de <em>N</em>):
+            <div class="formula-box">T_red(r, n) ≈ ⌈log₂ r⌉ · (α + 4n²/β) + T_wait</div>
+          </li>
+          <li>Cuando <em>N</em> ≫ 1 (4 · 10⁶ muestras), la transferencia de 1 600 B toma pocos microsegundos y en <code>comm_ms</code> domina la espera por desbalance <em>T</em><sub>wait</sub> = max<sub>i</sub> <em>T</em><sub>comp,i</sub> − <em>T</em><sub>comp,j</sub>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: MONTE CARLO Y PARTICIONAMIENTO DETERMINISTA K=16 -->
+  <section class="slide" data-notes="Minuto 3:00-4:15 (Rodrigo). Explicar el estimador Monte Carlo y cómo la descomposición en K=16 particiones con semillas Fibonacci garantiza que el trabajo sea idéntico sin importar p.">
+    <div class="slide-kicker">Secciones II-C y IV-A del Artículo IEEE</div>
+    <h2 class="slide-title">Estimador Monte Carlo y Particionamiento Determinista Fijo (K = 16) <span class="time-budget">Min. 03:00 – 04:15</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-green">
+        <h3>Muestreo de Densidad en Tablero 20 × 20</h3>
+        <ul>
+          <li>Flota de 14 embarcaciones: longitudes {7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2} (56 casillas de barco sobre 400 casillas).</li>
+          <li>Se generan <em>N</em> flotas completas aleatorias <em>F</em>₁, …, <em>F<sub>N</sub></em> compatibles con las casillas observadas (<code>MISS</code>, <code>HIT</code>, <code>SUNK</code>).</li>
+          <li>Si existen impactos descubiertos, las colocaciones que cubren <em>h</em> ≥ 1 impactos reciben peso min(8<sup><em>h</em>−1</sup>, 512) y se eligen con probabilidad 0,9.</li>
+          <li>Densidad empírica y convergencia 𝒪(<em>N<sub>v</sub></em><sup>−1/2</sup>):
+            <div class="formula-box">D[i] = ∑ 1[i ∈ F_s],   p̂_i = D[i] / N_v</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card highlight-gold">
+        <h3>Invarianza Topológica mediante K = 16 Particiones</h3>
+        <ul>
+          <li>El espacio de muestreo <em>N</em> se divide siempre en <strong>K = 16 particiones lógicas</strong> para cualquier <em>p</em> ∈ {1, 2, 4}:
+            <div class="formula-box">N_k = ⌊N / K⌋ + 1[k &lt; (N mod K)],   k ∈ {0..15}</div>
+          </li>
+          <li>Semilla independiente por partición mediante constante áurea de Fibonacci (<code>0x9E3779B1</code><sub>16</sub> = 2 654 435 761<sub>10</sub>):
+            <div class="formula-box">seed_k = (s₀ + (k + 1) · 0x9E3779B1) mod 2³²</div>
+          </li>
+          <li>Generador de 32 bits <strong>Mulberry32</strong> idéntico en JS (<code>rng.js</code>) y C (<code>mc_core.h</code>).</li>
+          <li>Suma de control ponderada de 32 bits:
+            <div class="formula-box">checksum(D) = ( ∑_{i=0}^{399} D[i] · (i + 1) ) mod 2³²</div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: IMPLEMENTACIONES PARALELAS Y VERIFICACIÓN -->
+  <section class="slide" data-notes="Minuto 4:15-5:30 (Fernando). Explicar diferencias de implementación entre Node.js, OpenMP (OMP_THREAD_LIMIT vs OMP_NUM_THREADS) y MPI+OpenMP, y los dos niveles de verificación de equivalencia.">
+    <div class="slide-kicker">Secciones IV-B, IV-C, IV-D y V-C del Artículo IEEE</div>
+    <h2 class="slide-title">Implementación en Tres Modelos y Verificación Cruzada <span class="time-budget">Min. 04:15 – 05:30</span></h2>
+
+    <div class="grid-3">
+      <div class="card highlight-cyan">
+        <h3>1. Node.js <code>worker_threads</code></h3>
+        <ul>
+          <li><code>AiPool</code> despacha las <em>K</em> = 16 subtareas dinámicamente a <em>p</em> ∈ {1, 2, 4} workers.</li>
+          <li><strong>Modo <code>message</code>:</strong> clona el tablero y devuelve <code>Int32Array</code> transfiriendo el <code>ArrayBuffer</code>.</li>
+          <li><strong>Modo <code>shared</code>:</strong> tablero y acumulador en <code>SharedArrayBuffer</code>; cada worker acumula en vector privado L1 y ejecuta <code>Atomics.add</code> al final de cada partición.</li>
+        </ul>
+      </div>
+
+      <div class="card highlight-green">
+        <h3>2. C + OpenMP (<code>libgomp</code>)</h3>
+        <ul>
+          <li>Bucle <code>#pragma omp parallel for schedule(static,1)</code> sobre las 16 particiones.</li>
+          <li>Cada hilo acumula en un arreglo privado <code>local[400]</code> y vuelca casillas no nulas con <code>#pragma omp atomic</code>.</li>
+          <li><strong>Control de hilos:</strong> En el kernel original (<code>num_threads(16)</code>) se controla con <code>OMP_THREAD_LIMIT=1,2,4</code>; en <code>montecarlo_omp_academic</code> se controla con <code>OMP_NUM_THREADS=1,2,4</code>.</li>
+        </ul>
+      </div>
+
+      <div class="card highlight-purple">
+        <h3>3. C + MPI + OpenMP</h3>
+        <ul>
+          <li>Inicializado con <code>MPI_THREAD_FUNNELED</code>.</li>
+          <li>Particiones totales fijas: <em>K</em> = ranks × threads = 16.</li>
+          <li>6 topologías evaluadas para <em>p</em><sub>eff</sub> ≤ 4: <code>1x1</code>, <code>1x2</code>, <code>2x1</code>, <code>1x4</code>, <code>2x2</code> (híbrido) y <code>4x1</code> (MPI puro).</li>
+          <li>Reducción final mediante dos llamadas a <code>MPI_Reduce(..., MPI_SUM, 0, ...)</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card highlight-gold" style="margin-top:10px;">
+      <h3>Dos Niveles de Verificación de Equivalencia Numérica (Tabla III del Artículo)</h3>
+      <table class="sci-table">
+        <thead>
+          <tr><th>Escala (<em>N</em>)</th><th>Particiones (<em>K</em>)</th><th class="num"><code>accepted</code></th><th class="num"><code>checksum</code> (32 bits)</th><th>Alcance de Verificación Comprobado</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>50 000</td><td>16</td><td class="num">49 982</td><td class="num">521531948</td><td>Node (400 celdas en memoria) + C/OpenMP + C/MPI+OpenMP</td></tr>
+          <tr><td>500 000 / 1 000 000</td><td>4 / 8</td><td class="num">499 874 / 999 756</td><td class="num">925616346 / 1848486957</td><td>Node.js Escalabilidad Débil (<em>p</em> = 1, 2; 400 celdas exactas)</td></tr>
+          <tr><td>1 000 000</td><td>16</td><td class="num">999 756</td><td class="num">1847725579</td><td>Node (400 celdas) + C/OpenMP + C/MPI+OpenMP</td></tr>
+          <tr><td>2 000 000</td><td>16</td><td class="num">1 999 501</td><td class="num">3693244310</td><td>Node.js Escalabilidad Fuerte y Débil (<em>p</em> = 1, 2, 4; 400 celdas exactas)</td></tr>
+          <tr class="best-row"><td>4 000 000</td><td>16</td><td class="num">3 998 987</td><td class="num">3093756868</td><td>Node <code>mc-checksum</code> + C/OpenMP (3 series) + C/MPI+OpenMP (6 topologías)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: HARDWARE Y METODOLOGÍA EXPERIMENTAL -->
+  <section class="slide" data-notes="Minuto 5:30-6:45 (Rodrigo). Detallar el hardware Intel Core i5-4460 (4C/4T sin SMT), la calibración de tamaños de muestra y las 4 líneas base T1.">
+    <div class="slide-kicker">Secciones V-A y V-B del Artículo IEEE</div>
+    <h2 class="slide-title">Hardware de Prueba, Calibración y Líneas Base T₁ <span class="time-budget">Min. 05:30 – 06:45</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-cyan">
+        <h3>Especificaciones Verificadas de la Estación Física</h3>
+        <table class="sci-table">
+          <thead><tr><th>Parámetro</th><th>Especificación Verificada (CIM/WMI y <code>lscpu</code>)</th></tr></thead>
+          <tbody>
+            <tr><td>Procesador (CPU)</td><td>Intel Core i5-4460 @ 3,20 GHz (Haswell, 3201 MHz)</td></tr>
+            <tr><td>Núcleos / Hilos</td><td><strong>4 núcleos físicos / 4 lógicos</strong> (1 hilo/núcleo, sin SMT/HT)</td></tr>
+            <tr><td>Caché L2 / L3</td><td>1 024 KB (4 × 256 KB) / 6 144 KB (6 MB compartida)</td></tr>
+            <tr><td>Memoria RAM</td><td>15,90 GiB DDR3 (~7,6 GiB libres durante medición)</td></tr>
+            <tr><td>Entorno Node.js</td><td>Windows 10 Pro x64 (10.0.19045) · Node.js <code>v24.14.1</code></td></tr>
+            <tr><td>Entorno Kernels C</td><td>Ubuntu 26.04 LTS en WSL2 (Kernel 6.18.58.1, 7,7 GiB VM)</td></tr>
+            <tr><td>Toolchain C / MPI</td><td>GCC <code>15.2.0</code> (<code>-O2 -fopenmp</code>) · OpenMPI <code>5.0.10</code></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:8px;">La ausencia de Hyper-Threading (relación 1:1 física/lógica) evita que hilos virtuales compitan por las unidades aritméticas de un mismo núcleo hasta <em>p</em> = 4.</p>
+      </div>
+
+      <div class="card highlight-gold">
+        <h3>Protocolo Estadístico y Declaración de Líneas Base T₁</h3>
+        <ul>
+          <li><strong>Calibración previa:</strong> Con <em>N</em> = 50 000, <em>T</em>₁ duraba solo 22,4 ms en C y 60–91 ms en Node.js (expuesto al <em>quantum</em> de ~15,6 ms del SO). Se escaló a <em>N</em> = 2 · 10⁶ (Node) y <em>N</em> = 4 · 10⁶ (C) para obtener ventanas de 1,8 a 2,4 s.</li>
+          <li><strong>Estadístico principal:</strong> Mediana de <strong>7 repeticiones medidas</strong> tras calentamiento JIT/caché (y en C, <strong>3 series independientes</strong> de 7 repeticiones).</li>
+          <li><strong>Líneas base T₁ (K = 16 particiones):</strong>
+            <ol>
+              <li>Node.js Fuerte (<em>N</em> = 2 · 10⁶): <em>T</em><sub>1,Node</sub> = <strong>2 428,90 ms</strong> (secuencial puro sin pool, CV = 1,37 %).</li>
+              <li>Node.js Débil (<em>N</em>₁ = 5 · 10⁵): <em>T</em><sub>base,Node</sub>(1) = <strong>656,68 ms</strong> (1 worker <code>shared</code>; sin pool = 617,88 ms).</li>
+              <li>C + OpenMP (<em>N</em> = 4 · 10⁶): <em>T</em><sub>1,OMP</sub> = <strong>1 822,19 ms</strong> (<code>1x1</code>, CV = 1,96 %).</li>
+              <li>C + MPI + OpenMP (<em>N</em> = 4 · 10⁶): <em>T</em><sub>1,MPI</sub> = <strong>1 797,62 ms</strong> (<code>1x1</code>, CV = 0,67 %).</li>
+            </ol>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: RESULTADOS EN NODE.JS WORKER THREADS -->
+  <section class="slide" data-notes="Minuto 6:45-7:30 (Fernando). Presentar las Tablas IV y V: comparación postMessage vs SharedArrayBuffer+Atomics en escalabilidad fuerte y débil.">
+    <div class="slide-kicker">Sección V-D del Artículo IEEE · Dataset: cluster/resultados-node.csv</div>
+    <h2 class="slide-title">Resultados en Capa de Aplicación: Node.js Worker Threads <span class="time-budget">Min. 06:45 – 07:30</span></h2>
+
+    <div class="card highlight-cyan" style="margin-bottom:10px;">
+      <h3>Escalabilidad Fuerte en Node.js (N = 2 000 000, K = 16 fijo, warmup = 2, reps = 7, T<sub>1,Node</sub> = 2 428,90 ms)</h3>
+      <table class="sci-table">
+        <thead>
+          <tr><th>Modalidad</th><th class="num">Workers (p)</th><th class="num">T<sub>p</sub> Mediana (ms)</th><th class="num">Media (ms)</th><th class="num">Stdev (ms)</th><th class="num">CV (%)</th><th class="num">Mín / Máx (ms)</th><th class="num">Speedup (S)</th><th class="num">Eficiencia (E)</th><th class="num">Karp–Flatt (e)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>message</code> (<code>postMessage</code>)</td><td class="num">1</td><td class="num">2 856,98</td><td class="num">2 854,05</td><td class="num">82,41</td><td class="num">2,89 %</td><td class="num">2785,78 / 3021,95</td><td class="num">0,85×</td><td class="num">85,0 %</td><td class="num">--</td></tr>
+          <tr><td><code>message</code> (<code>postMessage</code>)</td><td class="num">2</td><td class="num">1 432,92</td><td class="num">1 441,79</td><td class="num">47,67</td><td class="num">3,31 %</td><td class="num">1402,01 / 1541,92</td><td class="num">1,70×</td><td class="num">84,8 %</td><td class="num">0,180</td></tr>
+          <tr><td><code>message</code> (<code>postMessage</code>)</td><td class="num">4</td><td class="num">795,18</td><td class="num">816,64</td><td class="num">80,58</td><td class="num">9,87 %</td><td class="num">713,47 / 930,48</td><td class="num">3,05×</td><td class="num">76,4 %</td><td class="num">0,103</td></tr>
+          <tr><td><code>shared</code> (<code>SAB + Atomics</code>)</td><td class="num">1</td><td class="num">2 611,55</td><td class="num">2 606,72</td><td class="num">19,96</td><td class="num">0,77 %</td><td class="num">2568,05 / 2626,97</td><td class="num">0,93×</td><td class="num">93,0 %</td><td class="num">--</td></tr>
+          <tr><td><code>shared</code> (<code>SAB + Atomics</code>)</td><td class="num">2</td><td class="num">1 344,67</td><td class="num">1 350,14</td><td class="num">42,72</td><td class="num">3,16 %</td><td class="num">1294,46 / 1435,91</td><td class="num">1,81×</td><td class="num">90,3 %</td><td class="num">0,107</td></tr>
+          <tr class="best-row"><td><code>shared</code> (<code>SAB + Atomics</code>)</td><td class="num">4</td><td class="num">741,39</td><td class="num">772,36</td><td class="num">79,05</td><td class="num">10,24 %</td><td class="num">691,79 / 892,63</td><td class="num">3,28×</td><td class="num">81,9 %</td><td class="num">0,074</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <div class="card highlight-green">
+        <h3>Escalabilidad Débil en Node.js (<code>shared</code>, 500 000 muestras y 4 part./worker)</h3>
+        <table class="sci-table">
+          <thead>
+            <tr><th class="num">p</th><th class="num">N<sub>p</sub></th><th class="num">K<sub>p</sub> = 4p</th><th class="num">T<sub>p</sub> Med. (ms)</th><th class="num">Ef. Débil E<sub>d</sub></th><th class="num">S<sub>esc</sub></th><th class="num">α<sub>G</sub> est.</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">1</td><td class="num">500 000</td><td class="num">4</td><td class="num">656,68</td><td class="num">100,0 %</td><td class="num">1,00×</td><td class="num">--</td></tr>
+            <tr><td class="num">2</td><td class="num">1 000 000</td><td class="num">8</td><td class="num">664,70</td><td class="num">98,8 %</td><td class="num">1,98×</td><td class="num">0,024</td></tr>
+            <tr class="best-row"><td class="num">4</td><td class="num">2 000 000</td><td class="num">16</td><td class="num">760,49</td><td class="num">86,4 %</td><td class="num">3,45×</td><td class="num">0,182</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card highlight-gold">
+        <h3>Hallazgos Clave en Node.js</h3>
+        <ul>
+          <li><strong>Costo base del pool (p = 1):</strong> Pasar por <code>AiPool</code> añade +7,5 % en <code>shared</code> (<em>S</em>(1) = 0,93×) y +17,6 % en <code>message</code> (<em>S</em>(1) = 0,85×).</li>
+          <li><strong>Ventaja de memoria compartida:</strong> <code>SAB+Atomics</code> supera a <code>postMessage</code> en todo nivel, alcanzando <strong>3,28×</strong> en mediana (y pico de 3,51× en su repetición mínima de 691,79 ms).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: RESULTADOS EN KERNELS NATIVOS C (OPENMP Y MPI+OPENMP) -->
+  <section class="slide" data-notes="Minuto 7:30-8:15 (Fernando / Rodrigo). Presentar las Tablas VI y VII (C+OpenMP y C+MPI+OpenMP con N=4.000.000 y K=16).">
+    <div class="slide-kicker">Sección V-E del Artículo IEEE · Datasets: resultados-c-openmp-local.csv y resultados-c-mpi-local.csv</div>
+    <h2 class="slide-title">Resultados en Kernels Nativos C: OpenMP y MPI+OpenMP (N = 4 · 10⁶) <span class="time-budget">Min. 07:30 – 08:15</span></h2>
+
+    <div class="card highlight-green" style="margin-bottom:8px; padding:9px 14px;">
+      <h3>Tabla VI: Escalabilidad Fuerte en C + OpenMP (<code>montecarlo_omp</code>, K = 16, 3 series independientes × 7 reps)</h3>
+      <table class="sci-table">
+        <thead>
+          <tr><th>Topología</th><th class="num">p<sub>eff</sub></th><th class="num">Serie 1 (ms)</th><th class="num">Serie 2 (ms)</th><th class="num">Serie 3 (ms)</th><th class="num">T<sub>p</sub> Mediana (ms)</th><th class="num">Stdev (ms)</th><th class="num">CV (%)</th><th class="num">Speedup (S)</th><th class="num">Eficiencia (E)</th><th class="num">Karp–Flatt (e)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>1x1</code> (<code>lim=1</code>)</td><td class="num">1</td><td class="num">1 863,53</td><td class="num">1 822,19</td><td class="num">1 792,34</td><td class="num">1 822,19</td><td class="num">35,75</td><td class="num">1,96 %</td><td class="num">1,00×</td><td class="num">100,00 %</td><td class="num">--</td></tr>
+          <tr><td><code>1x2</code> (<code>lim=2</code>)</td><td class="num">2</td><td class="num">985,92</td><td class="num">924,56</td><td class="num">927,31</td><td class="num">927,31</td><td class="num">34,66</td><td class="num">3,66 %</td><td class="num">1,97×</td><td class="num">98,25 %</td><td class="num">0,018</td></tr>
+          <tr class="best-row"><td><code>1x4</code> (<code>lim=4</code>)</td><td class="num">4</td><td class="num">529,15</td><td class="num">514,63</td><td class="num">513,82</td><td class="num">514,63</td><td class="num">8,63</td><td class="num">1,66 %</td><td class="num">3,54×</td><td class="num">88,52 %</td><td class="num">0,043</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card highlight-purple" style="padding:9px 14px;">
+      <h3>Tabla VII: Comparación de Topologías en C + MPI + OpenMP Local (<code>montecarlo_mpi</code>, K = ranks × threads = 16, <code>hosts_fisicos=1</code>)</h3>
+      <table class="sci-table">
+        <thead>
+          <tr><th>Topología (ranks × lim)</th><th class="num">p<sub>eff</sub></th><th class="num"><code>total_ms</code> Med.</th><th class="num">CV (%)</th><th class="num"><code>compute_ms</code></th><th class="num"><code>comm_ms</code></th><th class="num"><code>imbalance</code></th><th class="num">Speedup (S)</th><th class="num">Eficiencia (E)</th><th class="num">Karp–Flatt (e)</th><th class="num">S vs. T<sub>1,OMP</sub></th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>1x1</code> (1 rank × 1 hilo, <code>th=16</code>)</td><td class="num">1</td><td class="num">1 797,62</td><td class="num">0,67 %</td><td class="num">1 797,62</td><td class="num">0,005</td><td class="num">1,000</td><td class="num">1,00×</td><td class="num">100,00 %</td><td class="num">--</td><td class="num">1,01×</td></tr>
+          <tr><td><code>1x2</code> (1 rank × 2 hilos, <code>th=16</code>)</td><td class="num">2</td><td class="num">938,70</td><td class="num">2,09 %</td><td class="num">938,69</td><td class="num">0,005</td><td class="num">1,000</td><td class="num">1,92×</td><td class="num">95,75 %</td><td class="num">0,044</td><td class="num">1,94×</td></tr>
+          <tr><td><code>2x1</code> (2 ranks × 1 hilo, <code>th=8</code>)</td><td class="num">2</td><td class="num">931,12</td><td class="num">5,76 %</td><td class="num">931,10</td><td class="num">3,840</td><td class="num">1,002</td><td class="num">1,93×</td><td class="num">96,53 %</td><td class="num">0,036</td><td class="num">1,96×</td></tr>
+          <tr><td><code>1x4</code> (1 rank × 4 hilos, <code>th=16</code>)</td><td class="num">4</td><td class="num">518,22</td><td class="num">1,58 %</td><td class="num">518,21</td><td class="num">0,005</td><td class="num">1,000</td><td class="num">3,47×</td><td class="num">86,72 %</td><td class="num">0,051</td><td class="num">3,52×</td></tr>
+          <tr><td><code>2x2</code> (2 ranks × 2 hilos, <code>th=8</code>)</td><td class="num">4</td><td class="num">516,81</td><td class="num">3,00 %</td><td class="num">516,80</td><td class="num">6,570</td><td class="num">1,007</td><td class="num">3,48×</td><td class="num">86,96 %</td><td class="num">0,050</td><td class="num">3,53×</td></tr>
+          <tr class="best-row"><td><code>4x1</code> (4 ranks × 1 hilo, <code>th=4</code>)</td><td class="num">4</td><td class="num">505,40</td><td class="num">1,11 %</td><td class="num">505,38</td><td class="num">11,378</td><td class="num">1,011</td><td class="num">3,56×</td><td class="num">88,92 %</td><td class="num">0,042</td><td class="num">3,61×</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: GRÁFICAS REALES DE SPEEDUP Y EFICIENCIA + ANÁLISIS -->
+  <section class="slide" data-notes="Minuto 8:15-9:15 (Rodrigo). Analizar las curvas vectoriales reales de Speedup (Fig. 2) y Eficiencia (Fig. 3), la hipótesis técnica sobre 4x1 vs 1x4 y la no aditividad de comm_ms.">
+    <div class="slide-kicker">Figuras 2 y 3 del Artículo IEEE · Leyes de Amdahl, Gustafson y Karp–Flatt</div>
+    <h2 class="slide-title">Curvas Reales de Speedup y Eficiencia Paralela <span class="time-budget">Min. 08:15 – 09:15</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-cyan">
+        <h3>Figura 2: Speedup Fuerte (K = 16 particiones fijas)</h3>
+        <svg class="chart-svg" viewBox="0 0 460 240">
+          <line x1="55" y1="20" x2="55" y2="200" stroke="#334155" stroke-width="1.5"/>
+          <line x1="55" y1="200" x2="430" y2="200" stroke="#334155" stroke-width="1.5"/>
+          <line x1="55" y1="155" x2="430" y2="155" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="110" x2="430" y2="110" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="65" x2="430" y2="65" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="20" x2="430" y2="20" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <text x="45" y="204" fill="#94a3b8" font-size="11" text-anchor="end">0</text>
+          <text x="45" y="159" fill="#94a3b8" font-size="11" text-anchor="end">1×</text>
+          <text x="45" y="114" fill="#94a3b8" font-size="11" text-anchor="end">2×</text>
+          <text x="45" y="69" fill="#94a3b8" font-size="11" text-anchor="end">3×</text>
+          <text x="45" y="24" fill="#94a3b8" font-size="11" text-anchor="end">4×</text>
+          <text x="75" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 1</text>
+          <text x="190" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 2</text>
+          <text x="410" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 4</text>
+          <polyline points="75,155 190,110 410,20" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,4"/>
+          <polyline points="75,161.7 190,123.5 410,62.7" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
+          <circle cx="75" cy="161.7" r="3.5" fill="#f59e0b"/><circle cx="190" cy="123.5" r="3.5" fill="#f59e0b"/><circle cx="410" cy="62.7" r="3.5" fill="#f59e0b"/>
+          <polyline points="75,158.1 190,118.5 410,52.4" fill="none" stroke="#38bdf8" stroke-width="2.4"/>
+          <circle cx="75" cy="158.1" r="3.5" fill="#38bdf8"/><circle cx="190" cy="118.5" r="3.5" fill="#38bdf8"/><circle cx="410" cy="52.4" r="3.5" fill="#38bdf8"/>
+          <polyline points="75,155 190,111.3 410,40.7" fill="none" stroke="#22c55e" stroke-width="2.4"/>
+          <circle cx="75" cy="155" r="3.5" fill="#22c55e"/><circle cx="190" cy="111.3" r="3.5" fill="#22c55e"/><circle cx="410" cy="40.7" r="3.5" fill="#22c55e"/>
+          <polyline points="75,155 190,113.1 410,39.8" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="2,2"/>
+          <circle cx="410" cy="39.8" r="4" fill="#ef4444"/>
+          <rect x="65" y="26" width="185" height="72" fill="#0b172a" stroke="#234b73" rx="4"/>
+          <text x="75" y="40" fill="#94a3b8" font-size="10">--- Ideal lineal (S = p)</text>
+          <text x="75" y="54" fill="#ef4444" font-size="10">● C + MPI 4×1 (3,56×)</text>
+          <text x="75" y="68" fill="#22c55e" font-size="10">● C + OpenMP 1×4 (3,54×)</text>
+          <text x="75" y="82" fill="#38bdf8" font-size="10">● Node.js shared (3,28×)</text>
+          <text x="75" y="94" fill="#f59e0b" font-size="10">● Node.js message (3,05×)</text>
+        </svg>
+        <p style="font-size:0.84rem; margin-top:6px;"><strong>Interpretación de Amdahl y Karp–Flatt:</strong> En C, <em>e</em>(4) ≈ 0,042–0,051 reproduce la aceleración en <em>p</em> = 4 (3,54–3,56×), sin extrapolarse a <em>p</em> ≫ 4 como constante invariante.</p>
+      </div>
+
+      <div class="card highlight-green">
+        <h3>Figura 3: Eficiencia Fuerte (K = 16) y Débil (K<sub>p</sub> = 4p)</h3>
+        <svg class="chart-svg" viewBox="0 0 460 240">
+          <line x1="55" y1="25" x2="55" y2="200" stroke="#334155" stroke-width="1.5"/>
+          <line x1="55" y1="200" x2="430" y2="200" stroke="#334155" stroke-width="1.5"/>
+          <line x1="55" y1="160" x2="430" y2="160" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="120" x2="430" y2="120" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="80" x2="430" y2="80" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="40" x2="430" y2="40" stroke="#64748b" stroke-dasharray="5,4"/>
+          <text x="48" y="204" fill="#94a3b8" font-size="10" text-anchor="end">60%</text>
+          <text x="48" y="164" fill="#94a3b8" font-size="10" text-anchor="end">70%</text>
+          <text x="48" y="124" fill="#94a3b8" font-size="10" text-anchor="end">80%</text>
+          <text x="48" y="84" fill="#94a3b8" font-size="10" text-anchor="end">90%</text>
+          <text x="48" y="44" fill="#94a3b8" font-size="10" text-anchor="end">100%</text>
+          <text x="75" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 1</text>
+          <text x="190" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 2</text>
+          <text x="410" y="218" fill="#cbd5e1" font-size="11" text-anchor="middle">p = 4</text>
+          <polyline points="75,40 190,53.9 410,84.3" fill="none" stroke="#ef4444" stroke-width="2.2"/>
+          <polyline points="75,40 190,47.0 410,85.9" fill="none" stroke="#22c55e" stroke-width="2.2"/>
+          <polyline points="75,40 190,44.8 410,94.4" fill="none" stroke="#a855f7" stroke-width="2.2" stroke-dasharray="5,3"/>
+          <polyline points="75,68 190,78.8 410,112.4" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+          <polyline points="75,100 190,100.8 410,134.4" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
+          <rect x="65" y="132" width="215" height="62" fill="#0b172a" stroke="#234b73" rx="4"/>
+          <text x="73" y="145" fill="#ef4444" font-size="9.5">● Fuerte C+MPI (K=16): 88,92% en p=4</text>
+          <text x="73" y="157" fill="#22c55e" font-size="9.5">● Fuerte C+OpenMP (K=16): 88,52% en p=4</text>
+          <text x="73" y="169" fill="#a855f7" font-size="9.5">-- Débil Node shared (K=4p): 86,4% en p=4</text>
+          <text x="73" y="181" fill="#38bdf8" font-size="9.5">● Fuerte Node shared (K=16): 81,9% en p=4</text>
+          <text x="73" y="191" fill="#f59e0b" font-size="9.5">● Fuerte Node message (K=16): 76,4% en p=4</text>
+        </svg>
+        <p style="font-size:0.84rem; margin-top:6px;"><strong>Hipótesis sobre <code>4x1</code> vs. <code>1x4</code> y <code>comm_ms</code>:</strong> La diferencia de 2,4 % (12,82 ms) en <code>4x1</code> es consistente con menor contención <code>omp atomic</code>, planteada como hipótesis plausible. En MPI, <code>comm_ms</code> refleja la espera por desbalance (<code>imbalance = 1,011</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: LIMITACIONES, CONCLUSIONES Y DEMOSTRACIÓN EN VIVO -->
+  <section class="slide" data-notes="Minuto 9:15-10:00 (Ambos). Exponer con total honestidad las 4 limitaciones declaradas, las conclusiones e iniciar los 10 minutos de demostración en consola.">
+    <div class="slide-kicker">Secciones VI-B y VI-C del Artículo IEEE · Transición a Demostración Técnica</div>
+    <h2 class="slide-title">Limitaciones Declaradas, Conclusiones y Demostración en Vivo <span class="time-budget">Min. 09:15 – 20:00</span></h2>
+
+    <div class="grid-2">
+      <div class="card highlight-gold">
+        <h3>Limitaciones Declaradas con Rigor Científico</h3>
+        <ol>
+          <li><strong>Evaluación en un único nodo físico (<code>hosts_fisicos = 1</code>):</strong> Todas las pruebas corrieron en los 4 núcleos del Intel Core i5-4460 (Windows 10 / WSL2 Ubuntu 26.04). Los tiempos MPI reflejan memoria compartida intranodo y no latencia Ethernet entre equipos Dell OptiPlex 7010.</li>
+          <li><strong>Perturbaciones del SO en p = 4 en Node.js:</strong> Al solicitar 4 workers más el hilo principal sobre un CPU 4C/4T sin SMT, el CV en Node.js sube a 9,87–10,24 % (mitigado usando la mediana de 7 repeticiones).</li>
+          <li><strong>Calidad de juego IA Difícil vs. Experta:</strong> Ambas requieren ≈ 44,2 disparos en tableros 10 × 10; la IA Experta existe como carga estocástica pesada y divisible para estudiar paralelismo.</li>
+          <li><strong>Salas WebSocket en memoria:</strong> El cálculo de IA se distribuye, pero el estado de las salas reside en un proceso Node.js.</li>
+        </ol>
+      </div>
+
+      <div class="card highlight-green">
+        <h3>Guion de Demostración Técnica en Vivo (10 Minutos)</h3>
+        <pre>
+# 1. CPU real (Intel Core i5-4460, 4 núcleos físicos, sin SMT)
+lscpu | grep -E "Model name|Core|Thread|CPU\(s\):"
+
+# 2. Entrada académica reproducible unificada
+./scripts/benchmark.sh --samples 100000 --parts 16 --reps 3
+
+# 3. Demostración de OMP_NUM_THREADS=1,2,4 (K=16 fijo)
+for t in 1 2 4; do
+  OMP_NUM_THREADS=$t ./kernels/montecarlo_omp_academic \
+    --size 20 --samples 1000000 --parts 16 --reps 3
+done
+
+# 4. Demostración de MPI+OpenMP (mpirun -np 1, 2, 4)
+OMP_THREAD_LIMIT=1 mpirun --bind-to none -np 4 \
+  ./kernels/montecarlo_mpi --size 20 --samples 1000000 --threads 4 --reps 3
+
+# 5. Videojuego en vivo (http://localhost:4000 o VPS :8085)</pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="notes-drawer" id="notesDrawer">
+  <strong>Notas del Orador (Tecla N):</strong> <span id="notesText"></span>
+</div>
+
+<footer class="bottombar">
+  <div class="nav-btns">
+    <button class="btn" id="prevBtn">◀ Anterior</button>
+    <button class="btn" id="nextBtn">Siguiente ▶</button>
+    <button class="btn" id="notesBtn" title="Mostrar/ocultar notas del orador (Tecla N)">🗒 Notas (N)</button>
+    <button class="btn" id="fsBtn" title="Pantalla completa (Tecla F)">⛶ Pantalla Completa (F)</button>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+  <div id="slideCounter" class="mono">Diapositiva 1 / 10</div>
+</footer>
+
+<script>
+(function() {
+  const slides = Array.from(document.querySelectorAll('section.slide'));
+  const progFill = document.getElementById('progFill');
+  const counter = document.getElementById('slideCounter');
+  const notesText = document.getElementById('notesText');
+  let idx = 0;
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    const pct = ((idx + 1) / slides.length) * 100;
+    progFill.style.width = pct + '%';
+    counter.textContent = 'Diapositiva ' + (idx + 1) + ' / ' + slides.length;
+    notesText.textContent = slides[idx].getAttribute('data-notes') || '';
+  }
+
+  function next() { if (idx < slides.length - 1) { idx++; render(); } }
+  function prev() { if (idx > 0) { idx--; render(); } }
+
+  document.getElementById('nextBtn').addEventListener('click', next);
+  document.getElementById('prevBtn').addEventListener('click', prev);
+  document.getElementById('notesBtn').addEventListener('click', () => {
+    document.body.classList.toggle('show-notes');
+  });
+  document.getElementById('fsBtn').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === 'n' || e.key === 'N') { document.body.classList.toggle('show-notes'); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  let seconds = 0;
+  let timerId = null;
+  const timerBtn = document.getElementById('timerBtn');
+  function fmt(s) {
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return m + ':' + sec;
+  }
+  timerBtn.addEventListener('click', () => {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    else {
+      timerId = setInterval(() => {
+        seconds++;
+        timerBtn.textContent = '⏱ ' + fmt(seconds) + ' / 20:00';
+      }, 1000);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

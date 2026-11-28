@@ -1,5 +1,15 @@
 # ⚓ Batalla Naval en tiempo real
 
+> **Entrega Académica Final — Hito 3 (TEL-420 Sistemas Paralelos, UAJMS — Yacuiba):**
+> **Autores:** Fernando Daniel Cruz Zarate y Rodrigo Ojeda Serrano · **Docente:** Ing. Elias Cassal Baldiviezo
+> - 📄 **Artículo Científico IEEE (PDF, 9 páginas):** [`docs/informe-final-equipoXX.pdf`](docs/informe-final-equipoXX.pdf) y [`informe/articulo-ieee-final.pdf`](informe/articulo-ieee-final.pdf) (fuente LaTeX: [`informe/articulo-ieee-final.tex`](informe/articulo-ieee-final.tex), bibliografía: [`informe/refs-final.bib`](informe/refs-final.bib))
+> - ⚙️ **Entrada Académica Reproducible Unificada:** [`./scripts/benchmark.sh`](scripts/benchmark.sh) (y contenedor aislado [`Dockerfile.academic`](Dockerfile.academic))
+> - 📘 **Guía de Reproducibilidad y Metodología:** [`docs/REPRODUCIBILIDAD-HITO3.md`](docs/REPRODUCIBILIDAD-HITO3.md)
+> - 🖥️ **Presentación Interactiva de Defensa (10 min):** [`docs/presentacion-hito3.html`](docs/presentacion-hito3.html)
+> - 🎙️ **Guion de Exposición y Demostración Técnica en Vivo (20 min):** [`docs/GUION-DEFENSA-HITO3.md`](docs/GUION-DEFENSA-HITO3.md)
+> - ✅ **Checklist Oficial de Aceptación Hito 3:** [`docs/CHECKLIST-HITO3.md`](docs/CHECKLIST-HITO3.md)
+> - 📊 **Datasets Científicos Verificados (SHA-256):** [`cluster/resultados-node.csv`](cluster/resultados-node.csv), [`cluster/resultados-c-openmp-local.csv`](cluster/resultados-c-openmp-local.csv) y [`cluster/resultados-c-mpi-local.csv`](cluster/resultados-c-mpi-local.csv)
+
 > **Actualización audiovisual y móvil (0.9.5):** esta entrega restaura la música, los videos del login y las 20 láminas históricas; conserva el arrastre táctil, el arreglo entre partidas y los nuevos gráficos. La narración incorpora órdenes de oficial y mejor selección de voces en español. **Los MP3 neurales del narrador todavía deben generarse** con `tools/voz`: el ZIP trae voz del navegador como respaldo y la carpeta de grabaciones preparada. Consulta [`RECUPERACION-AUDIO-Y-VOZ.md`](RECUPERACION-AUDIO-Y-VOZ.md).
 
 Evolución del **Tres en Raya web** (INF423, sockets) hacia un juego mucho más grande: **Batalla Naval** con tableros

@@ -17,11 +17,17 @@
   frame=single,
   xleftmargin=2pt,
   xrightmargin=2pt,
+  aboveskip=3.5pt,
+  belowskip=3.5pt,
   breaklines=true,
   columns=fullflexible,
   keywordstyle=\bfseries,
   showstringspaces=false
 }
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{7pt plus 2pt minus 2pt}
 \hyphenation{Open-MPI multi-n\'ucleo para-le-lis-mo}
 
 \begin{document}
@@ -38,9 +44,9 @@ Yacuiba, Tarija, Bolivia}
 \maketitle
 
 \begin{abstract}
-Se presenta el dise\~no, la implementaci\'on, la verificaci\'on de equivalencia matem\'atica bit a bit y la evaluaci\'on experimental de un motor de simulaci\'on Monte Carlo paralelo integrado como n\'ucleo de la inteligencia artificial ``Experta'' de un videojuego educativo de Batalla Naval, desarrollado en el contexto de la asignatura Sistemas Paralelos (TEL-420) de la Universidad Aut\'onoma Juan Misael Saracho (UAJMS) en Yacuiba, Chaco boliviano. Para garantizar que todas las configuraciones paralelas resuelvan exactamente el mismo problema num\'erico con independencia del n\'umero de trabajadores o procesos activos, el espacio de muestreo $N$ se descompone en un n\'umero fijo de particiones l\'ogicas ($K=16$) con semillas derivadas determin\'isticamente mediante dispersi\'on de Fibonacci sobre el generador Mulberry32. El motor se implement\'o en tres variantes que arrojan id\'entico conteo de muestras aceptadas y suma de control de 32 bits: (i)~Node.js con \texttt{worker\_threads} (modos \texttt{postMessage} y memoria compartida con \texttt{SharedArrayBuffer}+\texttt{Atomics}), (ii)~C con OpenMP y (iii)~C con el modelo h\'ibrido MPI + OpenMP. Las mediciones se ejecutaron sobre un procesador f\'isico de cuatro n\'ucleos Intel Core i5-4460 (4C/4T a 3,20\,GHz, 15,90\,GiB de RAM). En la capa de aplicaci\'on Node.js sobre Windows~10 Pro ($N=2\cdot 10^6$, 7 repeticiones), el modo de memoria compartida alcanz\'o un \emph{speedup} de $3{,}28\times$ (eficiencia del $81{,}9\,\%$, m\'etrica de Karp--Flatt $e=0{,}074$) frente a $3{,}05\times$ ($76{,}4\,\%$) por paso de mensajes, y un \emph{speedup} escalado de $3{,}45\times$ (eficiencia d\'ebil del $86{,}4\,\%$) bajo escalabilidad d\'ebil. En los kernels nativos en C bajo Ubuntu~26.04 LTS (WSL2, GCC~15.2.0, OpenMPI~5.0.10, $N=4\cdot 10^6$, 3 series independientes de 7 repeticiones), OpenMP alcanz\'o un \emph{speedup} de $3{,}54\times$ ($88{,}52\,\%$ de eficiencia, $\mathrm{CV}=1{,}66\,\%$) y MPI+OpenMP alcanz\'o $3{,}47\times$ ($1\times 4$), $3{,}48\times$ ($2\times 2$) y $3{,}56\times$ ($4\times 1$, eficiencia del $88{,}92\,\%$, $\mathrm{CV}=1{,}11\,\%$).
+Se presenta el dise\~no, la implementaci\'on, la verificaci\'on de equivalencia num\'erica determinista y la evaluaci\'on experimental de un motor de simulaci\'on Monte Carlo paralelo integrado como n\'ucleo de la inteligencia artificial ``Experta'' de un videojuego educativo de Batalla Naval, desarrollado en el contexto de la asignatura Sistemas Paralelos (TEL-420) de la Universidad Aut\'onoma Juan Misael Saracho (UAJMS) en Yacuiba, Chaco boliviano. Para garantizar que todas las configuraciones paralelas resuelvan exactamente el mismo problema num\'erico con independencia del n\'umero de trabajadores o procesos activos, el espacio de muestreo $N$ se descompone en un n\'umero fijo de particiones l\'ogicas ($K=16$) con semillas derivadas determin\'isticamente mediante dispersi\'on de Fibonacci sobre el generador Mulberry32. El motor se implement\'o en tres variantes cuya equivalencia num\'erica se verific\'o celda a celda en las 400 posiciones del tablero dentro de Node.js y mediante la coincidencia exacta del conteo de muestras aceptadas (\texttt{accepted}) y la suma de control ponderada de 32 bits (\texttt{checksum}) entre Node.js y C: (i)~Node.js con \texttt{worker\_threads} (modos \texttt{postMessage} y memoria compartida con \texttt{SharedArrayBuffer}+\texttt{Atomics}), (ii)~C con OpenMP y (iii)~C con el modelo h\'ibrido MPI + OpenMP. Las mediciones se ejecutaron sobre un procesador f\'isico de cuatro n\'ucleos Intel Core i5-4460 (4C/4T a 3,20\,GHz, 15,90\,GiB de RAM). En la capa de aplicaci\'on Node.js sobre Windows~10 Pro ($N=2\cdot 10^6$, 7 repeticiones), el modo de memoria compartida alcanz\'o un \emph{speedup} de $3{,}28\times$ (eficiencia del $81{,}9\,\%$, m\'etrica de Karp--Flatt $e=0{,}074$) frente a $3{,}05\times$ ($76{,}4\,\%$) por paso de mensajes, y un \emph{speedup} escalado de $3{,}45\times$ (eficiencia d\'ebil del $86{,}4\,\%$) bajo escalabilidad d\'ebil ($K_p=4p$). En los kernels nativos en C bajo Ubuntu~26.04 LTS (WSL2, GCC~15.2.0, OpenMPI~5.0.10, $N=4\cdot 10^6$, 3 series independientes de 7 repeticiones), OpenMP alcanz\'o un \emph{speedup} de $3{,}54\times$ ($88{,}52\,\%$ de eficiencia, $\mathrm{CV}=1{,}66\,\%$) y MPI+OpenMP alcanz\'o $3{,}47\times$ ($1\times 4$), $3{,}48\times$ ($2\times 2$) y $3{,}56\times$ ($4\times 1$, eficiencia del $88{,}92\,\%$, $\mathrm{CV}=1{,}11\,\%$).
 
-\medskip\noindent\textit{Abstract}---This paper presents the design, implementation, bit-exact mathematical equivalence verification, and experimental evaluation of a parallel Monte Carlo simulation engine built as the ``Expert'' AI core of an educational Battleship game at Universidad Aut\'onoma Juan Misael Saracho (UAJMS) in Yacuiba, Bolivia. To ensure all parallel configurations solve the exact same numerical workload regardless of thread or process count, the sample space $N$ is partitioned into $K=16$ fixed logical chunks with deterministic Fibonacci-derived seeds using the Mulberry32 generator. Three implementations yielding identical accepted sample counts and 32-bit density checksums are evaluated on a quad-core Intel Core i5-4460 CPU (4C/4T at 3.20\,GHz, 15.90\,GiB RAM): Node.js \texttt{worker\_threads} (\texttt{postMessage} and \texttt{SharedArrayBuffer}+\texttt{Atomics}), C with OpenMP, and C with hybrid MPI+OpenMP. In Node.js on Windows~10 Pro ($N=2\cdot 10^6$, 7 repetitions), shared-memory workers achieved a strong-scaling speedup of $3.28\times$ ($81.9\,\%$ efficiency, Karp--Flatt $e=0.074$) and a weak-scaling scaled speedup of $3.45\times$ ($86.4\,\%$ weak efficiency). In native C kernels under Ubuntu~26.04 WSL2 (GCC~15.2.0, OpenMPI~5.0.10, $N=4\cdot 10^6$, 3 independent series of 7 repetitions), OpenMP achieved $3.54\times$ speedup ($88.52\,\%$ efficiency, $\mathrm{CV}=1.66\,\%$) and local MPI+OpenMP achieved $3.47\times$ ($1\times 4$), $3.48\times$ ($2\times 2$), and $3.56\times$ ($4\times 1$, $88.92\,\%$ efficiency, $\mathrm{CV}=1.11\,\%$).
+\medskip\noindent\textit{Abstract}---This paper presents the design, implementation, deterministic numerical equivalence verification, and experimental evaluation of a parallel Monte Carlo simulation engine built as the ``Expert'' AI core of an educational Battleship game at Universidad Aut\'onoma Juan Misael Saracho (UAJMS) in Yacuiba, Bolivia. To ensure all parallel configurations solve the exact same numerical workload regardless of thread or process count, the sample space $N$ is partitioned into $K=16$ fixed logical chunks with deterministic Fibonacci-derived seeds using the Mulberry32 generator. Three implementations are evaluated on a quad-core Intel Core i5-4460 CPU (4C/4T at 3.20\,GHz, 15.90\,GiB RAM)---Node.js \texttt{worker\_threads} (\texttt{postMessage} and \texttt{SharedArrayBuffer}+\texttt{Atomics}), C with OpenMP, and C with hybrid MPI+OpenMP---with numerical equivalence verified cell-by-cell across all 400 board positions in Node.js and via exact agreement of accepted sample counts and 32-bit weighted density checksums between Node.js and C. In Node.js on Windows~10 Pro ($N=2\cdot 10^6$, 7 repetitions), shared-memory workers achieved a strong-scaling speedup of $3.28\times$ ($81.9\,\%$ efficiency, Karp--Flatt $e=0.074$) and a weak-scaling scaled speedup of $3.45\times$ ($86.4\,\%$ weak efficiency with $K_p=4p$). In native C kernels under Ubuntu~26.04 WSL2 (GCC~15.2.0, OpenMPI~5.0.10, $N=4\cdot 10^6$, 3 independent series of 7 repetitions), OpenMP achieved $3.54\times$ speedup ($88.52\,\%$ efficiency, $\mathrm{CV}=1.66\,\%$) and local MPI+OpenMP achieved $3.47\times$ ($1\times 4$), $3.48\times$ ($2\times 2$), and $3.56\times$ ($4\times 1$, $88.92\,\%$ efficiency, $\mathrm{CV}=1.11\,\%$).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -48,8 +54,8 @@ c\'omputo paralelo, Monte Carlo, OpenMP, MPI, Node.js worker threads, escalabili
 \end{IEEEkeywords}
 
 %=====================================================================
-\section{Introducci\'on y Contexto del Problema}
-Yacuiba es la capital de la provincia Gran Chaco del departamento de Tarija (Bolivia), ubicada a unos 3\,km de la frontera con Argentina en conurbaci\'on con Profesor Salvador Mazza; su din\'amica socioecon\'omica se sustenta en el comercio fronterizo y la actividad hidrocarbur\'ifera \cite{bcb2015}. De acuerdo con el Instituto Nacional de Estad\'istica (INE), el Censo 2012 registr\'o 91\,998 habitantes en el \'area urbana \cite{bcb2015} y 147\,478 en la provincia Gran Chaco, lo que represent\'o un crecimiento intercensal del $26{,}79\,\%$ respecto a 2001 \cite{ine2014}. En este entorno regional, la Universidad Aut\'onoma Juan Misael Saracho (UAJMS) sostiene en Yacuiba la Facultad de Ingenier\'ia de Recursos Naturales y Tecnolog\'ia, donde se imparte la carrera de Ingenier\'ia Inform\'atica \cite{iyarakua2024}.
+\section{Introducci\'on y Contextualizaci\'on Regional}
+Yacuiba es la capital de la provincia Gran Chaco del departamento de Tarija (Bolivia), ubicada a unos 3\,km de la frontera con Argentina en conurbaci\'on con Profesor Salvador Mazza; su din\'amica socioecon\'omica se sustenta en el comercio fronterizo y la actividad hidrocarbur\'ifera \cite{bcb2015}. De acuerdo con el Instituto Nacional de Estad\'istica (INE), el Censo 2012 registr\'o 91\,998 habitantes en el \'area urbana \cite{bcb2015} y 147\,478 en la provincia Gran Chaco, lo que represent\'o un crecimiento intercensal del $26{,}79\,\%$ respecto a 2001 \cite{ine2014}. En este entorno regional, la Universidad Aut\'onoma Juan Misael Saracho (UAJMS) sostiene en Yacuiba la Facultad de Ingenier\'ia de Recursos Naturales y Tecnolog\'ia (FIRNT, Campus Universitario Zona Limitas), donde se imparte la carrera de Ingenier\'ia Inform\'atica \cite{uajms_firnt}.
 
 \textbf{Planteamiento del problema.} La ense\~nanza rigurosa de sistemas paralelos y distribuidos requiere que los estudiantes experimenten con sincronizaci\'on, particionamiento de datos, contenci\'on de memoria y paso de mensajes sobre hardware multin\'ucleo real \cite{pacheco2011,grama2003,sterling1995}. Sin embargo, dos dificultades son frecuentes en los trabajos pr\'acticos de pregrado:
 \begin{enumerate}
@@ -119,7 +125,7 @@ S_G(p) &= p - \alpha_G(p - 1).
 \end{align}
 
 %=====================================================================
-\section{Arquitectura del Videojuego y Plataforma Paralela}
+\section{Arquitectura e Infraestructura del Sistema}
 
 La plataforma \emph{Batalla Naval} se dise\~n\'o bajo una arquitectura modular de dos niveles que separa las reglas del dominio y la interacci\'on en tiempo real de los motores de c\'omputo intensivo (Fig.~\ref{fig:arquitectura} y Tabla~\ref{tab:clasif_arq}).
 
@@ -166,13 +172,13 @@ C + MPI + OMP & MIMD/SPMD & H\'ibrida (ranks$\times$hilos) & \texttt{omp atomic}
 \end{table}
 
 \begin{enumerate}
-\item \textbf{Capa de aplicaci\'on y concurrencia de salas:} El servidor Node.js gestiona m\'ultiples salas de juego concurrentes sobre su \emph{event loop} as\'incrono (\texttt{realtime/room.js} y \texttt{gateway.js}), validando reglas en \texttt{domain/} y almacenando usuarios, puntuaci\'on Elo y progreso de las 4 campa\~nas (20 misiones históricas y de ficci\'on) en PostgreSQL mediante Prisma.
+\item \textbf{Capa de aplicaci\'on, contenedores y concurrencia de salas:} El servidor Node.js gestiona m\'ultiples salas de juego concurrentes sobre su \emph{event loop} as\'incrono (\texttt{realtime/room.js} y \texttt{gateway.js}), validando reglas en \texttt{domain/} y almacenando usuarios, puntuaci\'on Elo y progreso de las 4 campa\~nas (20 misiones hist\'oricas y de ficci\'on) en PostgreSQL mediante Prisma. En producci\'on (\texttt{docker-compose.yml}), la plataforma se despliega en tres contenedores aislados (\texttt{frontend} con Nginx, \texttt{backend} con Node.js y \texttt{db} con PostgreSQL~16) y soporta un perfil opcional \texttt{distributed} con contenedores trabajadores \texttt{ai-node} escalables por HTTP.
 \item \textbf{Desacoplamiento del c\'omputo pesado (\texttt{AiPool}):} Como un c\'alculo Monte Carlo de cientos de miles de muestras en el hilo principal bloquear\'ia la atenci\'on de WebSockets de todas las salas activas, la clase \texttt{AiPool} (\texttt{backend/src/ai/pool.js}) delega el muestreo a un grupo de \texttt{worker\_threads}. El pool implementa: (a)~una cola compartida con dos prioridades donde las jugadas de partidas en curso (\texttt{live}) adelantan a las tareas por lotes (\texttt{batch}, como torneos o an\'alisis post-partida); (b)~granularidad adaptativa que ejecuta en l\'inea tareas livianas (dificultades f\'acil, normal y dif\'icil); y (c)~cancelaci\'on cooperativa mediante una bandera en \texttt{SharedArrayBuffer} consultada cada 256 muestras.
-\item \textbf{Kernels nativos en C (\texttt{kernels/}):} Para evaluar el algoritmo sin la sobrecarga del entorno de ejecuci\'on JavaScript/V8, el mismo n\'ucleo se implement\'o en C99 (\texttt{mc\_core.h}) con dos ejecutables: \texttt{montecarlo\_omp.c} (OpenMP puro) y \texttt{montecarlo\_mpi.c} (modelo h\'ibrido MPI + OpenMP con \texttt{MPI\_THREAD\_FUNNELED}).
+\item \textbf{Kernels nativos en C e infraestructura de referencia Dell OptiPlex 7010 vs.\ nodo experimental:} Para evaluar el algoritmo sin la sobrecarga del entorno JavaScript/V8, el mismo n\'ucleo se implement\'o en C99 (\texttt{mc\_core.h}) con dos ejecutables: \texttt{montecarlo\_omp.c} (OpenMP puro) y \texttt{montecarlo\_mpi.c} (modelo h\'ibrido MPI + OpenMP con \texttt{MPI\_THREAD\_FUNNELED}). La arquitectura de laboratorio prevista para la asignatura contempla un cl\'uster tipo Beowulf \cite{sterling1995} conformado por computadores de escritorio \textbf{Dell OptiPlex 7010} interconectados en topolog\'ia estrella mediante switch Ethernet, asignando un proceso MPI por equipo f\'isico y tantos hilos OpenMP como n\'ucleos posea cada nodo (\texttt{cluster/README.md}). En el presente estudio, la totalidad de las mediciones experimentales verificadas se ejecut\'o sobre un \textbf{\'unico equipo f\'isico multin\'ucleo} (Intel Core i5-4460 de 4 n\'ucleos f\'isicos, $\texttt{hosts\_fisicos}=1$), por lo que la arquitectura Dell OptiPlex 7010 en red se documenta estrictamente como infraestructura de laboratorio prevista y no se le atribuyen mediciones emp\'iricas no ejecutadas.
 \end{enumerate}
 
 %=====================================================================
-\section{Implementaciones Algor\'itmicas y Equivalencia Bit a Bit}
+\section{Implementaci\'on Paralela y Verificaci\'on de Equivalencia Num\'erica}
 
 \subsection{Particionamiento L\'ogico Fijo (\texorpdfstring{$K=16$}{K=16}) y Semillas Derivadas}
 Una auditor\'ia preliminar del script original del repositorio (\texttt{bench-parallel.js}) revel\'o que, cuando no se especifica el n\'umero de trozos, el trabajo se divide por defecto en tantos fragmentos como trabajadores activos haya ($p\in\{1,2,4\}$), mientras que la referencia secuencial extra\'ia todas las muestras de una sola semilla continua (\texttt{mulberry32(1)}). Eso hac\'ia que al variar $p$ cambiaran las subsecuencias pseudoaleatorias evaluadas.
@@ -386,7 +392,7 @@ Topolog\'ia ($\mathrm{ranks}\times\mathrm{lim}$) & $p_{\mathrm{eff}}$ & \texttt{
 \begin{tikzpicture}
 \begin{axis}[
   width=0.96\columnwidth,
-  height=5.6cm,
+  height=4.85cm,
   xlabel={Unidades de c\'omputo efectivas ($p$)},
   ylabel={Aceleraci\'on $S(p) = T_1 / T_p$},
   xmin=0.85, xmax=4.15,
@@ -416,7 +422,7 @@ Topolog\'ia ($\mathrm{ranks}\times\mathrm{lim}$) & $p_{\mathrm{eff}}$ & \texttt{
 \begin{tikzpicture}
 \begin{axis}[
   width=0.96\columnwidth,
-  height=5.4cm,
+  height=4.75cm,
   xlabel={Unidades de c\'omputo efectivas ($p$)},
   ylabel={Eficiencia paralela $E(p)$ (\%)},
   xmin=0.85, xmax=4.15,
@@ -438,15 +444,15 @@ Topolog\'ia ($\mathrm{ranks}\times\mathrm{lim}$) & $p_{\mathrm{eff}}$ & \texttt{
 \addplot[mark=diamond*,thick,red!75!black] coordinates {(1,100.00) (2,96.53) (4,88.92)};\addlegendentry{Fuerte: C + MPI (\texttt{1x1,2x1,4x1})}
 \end{axis}
 \end{tikzpicture}
-\caption{Eficiencia paralela $E(p)$ en escalabilidad fuerte y d\'ebil para las tres familias evaluadas con $K=16$.}\label{fig:eficiencia}
+\caption{Eficiencia paralela $E(p)$ en escalabilidad fuerte ($K=16$ particiones fijas) y eficiencia d\'ebil $E_d(p)$ en Node.js \texttt{shared} ($K_p = 4p$ particiones, $500\,000$ muestras por worker).}\label{fig:eficiencia}
 \end{figure}
 
 \textbf{An\'alisis de los resultados en C (OpenMP y MPI+OpenMP):}
 \begin{enumerate}
 \item \textbf{Alta estabilidad estad\'istica ($\mathrm{CV} < 3{,}7\,\%$ en 8 de 9 configuraciones):} En C + OpenMP (Tabla~\ref{tab:omp_fuerte}), el tiempo mediano desciende de $1\,822{,}19\text{ ms}$ ($p_{\mathrm{eff}}=1, \mathrm{CV}=1{,}96\,\%$) a $927{,}31\text{ ms}$ ($p_{\mathrm{eff}}=2, S=1{,}97\times, E=98{,}25\,\%$) y a $514{,}63\text{ ms}$ ($p_{\mathrm{eff}}=4, S=3{,}54\times, E=88{,}52\,\%, \mathrm{CV}=1{,}66\,\%$). En C + MPI + OpenMP (Tabla~\ref{tab:mpi_topologias}), la topolog\'ia \texttt{4x1} exhibe un $\mathrm{CV}$ entre series de apenas $1{,}11\,\%$ ($[498{,}71;\,509{,}84]\text{ ms}$).
-\item \textbf{Interpretaci\'on de Karp--Flatt y Ley de Amdahl en C:} En OpenMP puro, la m\'etrica de Karp--Flatt pasa de $e(2)=0{,}018$ a $e(4)=0{,}043$. En MPI+OpenMP para $p_{\mathrm{eff}}=4$, $e(4)$ se sit\'ua entre $0{,}042$ (\texttt{4x1}) y $0{,}051$ (\texttt{1x4}). El ligero incremento de $e(p)$ entre 2 y 4 n\'ucleos indica que la desviaci\'on respecto al ideal lineal no proviene \'unicamente de una secci\'on secuencial fija (como \texttt{build\_placements}, que se ejecuta una sola vez por proceso antes del bucle OpenMP), sino tambi\'en de la contenci\'on por ancho de banda de cach\'e L3 compartida y de la sincronizaci\'on final cuando los 4 n\'ucleos f\'isicos operan simult\'aneamente. Tomando $e(4)\approx 0{,}042\text{--}0{,}043$ como cota emp\'irica en la Ec.~\eqref{eq:amdahl} para este nodo de 4 n\'ucleos, el modelo de Amdahl reproduce fielmente la aceleraci\'on medida ($S(4) = 1/(0{,}043 + 0{,}957/4) = 3{,}54\times$), sin que deba extrapolarse ingenuamente a decenas de procesadores sin considerar el crecimiento de $e(p)$.
-\item \textbf{Comparaci\'on de topolog\'ias equivalentes para $p_{\mathrm{eff}}=4$ (\texttt{1x4} vs.\ \texttt{2x2} vs.\ \texttt{4x1}):} Las tres topolog\'ias procesan exactamente las mismas 16 particiones sobre los mismos 4 n\'ucleos f\'isicos y convergen en tiempos muy cercanos: \texttt{1x4} tarda $518{,}22\text{ ms}$ ($S=3{,}47\times$), \texttt{2x2} tarda $516{,}81\text{ ms}$ ($S=3{,}48\times$) y \texttt{4x1} tarda \textbf{$505{,}40\text{ ms}$ ($S=3{,}56\times$, $E=88{,}92\,\%$)}. La ligera ventaja de $\sim 2{,}4\,\%$ de \texttt{4x1} (4 procesos MPI de 1 hilo) sobre \texttt{1x4} (1 proceso con 4 hilos OpenMP) tiene una explicaci\'on arquitect\'onica directa en \texttt{mc\_core.h}: en \texttt{1x4}, los 4 hilos OpenMP vuelcan sus 16 particiones sobre el mismo arreglo compartido \texttt{density[400]} ejecutando hasta $16\times 400 = 6\,400$ instrucciones \texttt{\#pragma omp atomic} (\texttt{LOCK XADD} en x86\_64) que compiten por las mismas l\'ineas de cach\'e; en \texttt{4x1}, cada proceso MPI acumula sus 4 particiones en su espacio virtual privado sin contenci\'on inter-n\'ucleo y realiza una \'unica suma vectorial de $1\,600\text{ bytes}$ en \texttt{MPI\_Reduce}.
-\item \textbf{Desglose de \texttt{compute\_ms}, \texttt{comm\_ms} e \texttt{imbalance} en MPI local:} En todas las topolog\'ias, la diferencia entre \texttt{total\_ms} y \texttt{compute\_ms} es de apenas $0{,}00\text{ a }0{,}02\text{ ms}$ ($5\text{ a }20\,\mu\text{s}$), confirmando que la transferencia intranodo de $1\,600\text{ B}$ por memoria compartida en OpenMPI tiene costo despreciable. En cambio, \texttt{comm\_ms} crece con el n\'umero de procesos ($0{,}005\text{ ms}$ en 1 rank $\to 3{,}84\text{--}6{,}57\text{ ms}$ en 2 ranks $\to 11{,}38\text{ ms}$ en 4 ranks) en correspondencia directa con el factor de desbalance \texttt{imbalance} ($1{,}000 \to 1{,}002\text{--}1{,}007 \to 1{,}011$, esto es, un $1{,}1\,\%$ de diferencia entre el rank m\'as lento y la media, equivalente a $\sim 5{,}5\text{--}11\text{ ms}$ sobre $505\text{ ms}$), lo que verifica emp\'iricamente la Ec.~\eqref{eq:mpi_metrics}.
+\item \textbf{Interpretaci\'on de Karp--Flatt y Ley de Amdahl en C:} En OpenMP puro, la m\'etrica de Karp--Flatt pasa de $e(2)=0{,}018$ a $e(4)=0{,}043$. En MPI+OpenMP para $p_{\mathrm{eff}}=4$, $e(4)$ se sit\'ua entre $0{,}042$ (\texttt{4x1}) y $0{,}051$ (\texttt{1x4}). El ligero incremento de $e(p)$ entre 2 y 4 n\'ucleos indica que la desviaci\'on respecto al ideal lineal no proviene \'unicamente de una secci\'on secuencial fija (como \texttt{build\_placements}, que se ejecuta una sola vez por proceso antes del bucle OpenMP), sino tambi\'en de la contenci\'on por ancho de banda de cach\'e L3 compartida y de la sincronizaci\'on final cuando los 4 n\'ucleos f\'isicos operan simult\'aneamente. Tomando $e(4)\approx 0{,}042\text{--}0{,}043$ como cota emp\'irica en la Ec.~\eqref{eq:amdahl} para este nodo de 4 n\'ucleos, el modelo de Amdahl reproduce la aceleraci\'on medida en $p=4$ ($S(4) = 1/(0{,}043 + 0{,}957/4) = 3{,}54\times$), pero dicho par\'ametro no debe extrapolarse a un n\'umero arbitrario de procesadores ($p\gg 4$) como si $f$ fuese una constante invariante, dado que $e(p)$ depende de la jerarqu\'ia de memoria y del medio de interconexi\'on.
+\item \textbf{Comparaci\'on de topolog\'ias equivalentes para $p_{\mathrm{eff}}=4$ (\texttt{1x4} vs.\ \texttt{2x2} vs.\ \texttt{4x1}):} Las tres topolog\'ias procesan exactamente las mismas 16 particiones sobre los mismos 4 n\'ucleos f\'isicos y convergen en tiempos muy cercanos: \texttt{1x4} tarda $518{,}22\text{ ms}$ ($S=3{,}47\times$), \texttt{2x2} tarda $516{,}81\text{ ms}$ ($S=3{,}48\times$) y \texttt{4x1} tarda \textbf{$505{,}40\text{ ms}$ ($S=3{,}56\times$, $E=88{,}92\,\%$)}. Como hip\'otesis t\'ecnica plausible derivada de la estructura de \texttt{mc\_core.h}, la ligera diferencia de $\sim 2{,}4\,\%$ ($12{,}82\text{ ms}$) a favor de \texttt{4x1} (4 procesos MPI de 1 hilo) frente a \texttt{1x4} (1 proceso con 4 hilos OpenMP) puede asociarse a la menor contenci\'on at\'omica en memoria compartida: en \texttt{1x4}, los 4 hilos vuelcan sus 16 particiones sobre el mismo arreglo \texttt{density[400]} mediante hasta $16\times 400 = 6\,400$ instrucciones \texttt{\#pragma omp atomic} (\texttt{LOCK XADD}), mientras que en \texttt{4x1} cada proceso acumula sus 4 particiones en su espacio privado y ejecuta una sola reducci\'on vectorial de $1\,600\text{ B}$ en \texttt{MPI\_Reduce}. Con todo, dado que esa diferencia de $12{,}82\text{ ms}$ es del mismo orden de magnitud que la desviaci\'on est\'andar inter-serie ($5{,}60\text{--}15{,}53\text{ ms}$), se plantea como hip\'otesis arquitect\'onica consistente y no como causalidad aislada demostrada sin contadores de hardware (\texttt{perf}).
+\item \textbf{Desglose de \texttt{compute\_ms}, \texttt{comm\_ms} e \texttt{imbalance} en MPI local:} En todas las topolog\'ias, la diferencia entre \texttt{total\_ms} y \texttt{compute\_ms} es de apenas $0{,}00\text{ a }0{,}02\text{ ms}$ ($5\text{ a }20\,\mu\text{s}$), confirmando que la transferencia intranodo de $1\,600\text{ B}$ por memoria compartida en OpenMPI tiene costo despreciable. En cambio, \texttt{comm\_ms} crece con el n\'umero de procesos ($0{,}005\text{ ms}$ en 1 rank $\to 3{,}84\text{--}6{,}57\text{ ms}$ en 2 ranks $\to 11{,}38\text{ ms}$ en 4 ranks) en correspondencia directa con el factor de desbalance \texttt{imbalance} ($1{,}000 \to 1{,}002\text{--}1{,}007 \to 1{,}011$, esto es, un $1{,}1\,\%$ de diferencia entre el rank m\'as lento y la media, equivalente a $\sim 5{,}5\text{--}11\text{ ms}$ sobre $505\text{ ms}$). Esto confirma emp\'iricamente la Ec.~\eqref{eq:mpi_metrics}: \texttt{comm\_ms} no debe interpretarse como tiempo puro de transferencia de red, sino como el tiempo transcurrido en \texttt{MPI\_Reduce} por el proceso que finaliza antes su c\'omputo y aguarda la sincronizaci\'on colectiva.
 \end{enumerate}
 
 %=====================================================================
@@ -468,22 +474,20 @@ Archivo en \texttt{cluster/} & SHA-256 (inicio\ldots final) & Filas & Cols.\\\mi
 \end{tabular}
 \end{table}
 
-Los experimentos pueden reproducirse exactamente desde la ra\'iz del proyecto ejecutando:
+Los experimentos pueden reproducirse exactamente desde la ra\'iz del proyecto ejecutando \texttt{./scripts/benchmark.sh} o los comandos individuales:
 \begin{lstlisting}[language=bash]
+# 0. Entrada reproducible unificada (rapida o --full)
+./scripts/benchmark.sh
 # 1. Pruebas unitarias de equivalencia (5/5 pass)
 node --test backend/test/bench-academic.test.js
-
 # 2. Benchmark Node.js fuerte y debil (N=2.000.000, K=16)
 node backend/scripts/bench-academic.js --only strong,weak \
   --workers 1,2,4 --size 20 --samples 2000000 --parts 16 \
   --seed 1 --warmup 2 --reps 7 --csv cluster/resultados-node.csv
-
 # 3. Compilacion de kernels C en WSL2 Ubuntu 26.04
 wsl -d Ubuntu -- make -C /mnt/d/batalla-naval/kernels all
-
 # 4. Benchmark C+OpenMP y C+MPI+OpenMP (N=4.000.000, K=16)
 node cluster/run-academic-local.mjs
-
 # 5. Generacion de tablas LaTeX y graficas SVG desde los CSV
 node informe/generate-ieee-final.mjs
 \end{lstlisting}
@@ -497,16 +501,16 @@ Con rigor acad\'emico se declaran cuatro limitaciones del presente trabajo:
 \item \textbf{Escalado de salas en memoria:} Aunque el c\'alculo de la IA es paralelizable y delegable a contenedores \texttt{ai-node}, el estado de las salas WebSocket reside en la memoria de un proceso Node.js.
 \end{enumerate}
 
-\subsection{Conclusiones e Impacto Académico Regional}
+\subsection{Conclusiones e Impacto Social y Productivo Regional}
 Se demostr\'o que el desacoplamiento entre la descomposici\'on l\'ogica del problema ($K=16$ particiones con semillas derivadas por dispersi\'on de Fibonacci) y el grado de concurrencia f\'isica ($p\in\{1,2,4\}$) elimina los artefactos metodol\'ogicos (como eficiencias aparentes superiores al $100\,\%$ causadas por trayectorias dispares o ventanas de medici\'on de pocos milisegundos) y permite verificar la equivalencia funcional entre JavaScript y C (celda a celda en las 400 posiciones dentro de Node.js y mediante la coincidencia exacta de \texttt{accepted} y \texttt{checksum} de 32 bits entre Node.js, OpenMP y MPI+OpenMP).
 
 Experimentalmente, sobre los 4 n\'ucleos f\'isicos del procesador Intel Core i5-4460:
 \begin{itemize}
-\item En Node.js ($N=2\cdot 10^6$), el uso de \texttt{SharedArrayBuffer} y \texttt{Atomics.add} reduce la sobrecarga de comunicaci\'on entre hilos respecto a \texttt{postMessage}, alcanzando una aceleraci\'on fuerte de \textbf{$3{,}28\times$} ($E=81{,}9\,\%$) y una aceleraci\'on escalada d\'ebil de \textbf{$3{,}45\times$} ($E_d=86{,}4\,\%$).
-\item En C nativo ($N=4\cdot 10^6$), OpenMP alcanza \textbf{$3{,}54\times$} ($E=88{,}52\,\%, \mathrm{CV}=1{,}66\,\%$) y MPI+OpenMP alcanza \textbf{$3{,}47\times$} (\texttt{1x4}), \textbf{$3{,}48\times$} (\texttt{2x2}) y \textbf{$3{,}56\times$} (\texttt{4x1}, $E=88{,}92\,\%, \mathrm{CV}=1{,}11\,\%$), verificando las predicciones de las leyes de Amdahl y Gustafson con fracciones seriales emp\'iricas de Karp--Flatt entre $0{,}018$ y $0{,}051$.
+\item En Node.js ($N=2\cdot 10^6$), el uso de \texttt{SharedArrayBuffer} y \texttt{Atomics.add} reduce la sobrecarga de comunicaci\'on entre hilos respecto a \texttt{postMessage}, alcanzando una aceleraci\'on fuerte de \textbf{$3{,}28\times$} ($E=81{,}9\,\%$) y una aceleraci\'on escalada d\'ebil de \textbf{$3{,}45\times$} ($E_d=86{,}4\,\%$, $K_p=4p$).
+\item En C nativo ($N=4\cdot 10^6$), OpenMP alcanza \textbf{$3{,}54\times$} ($E=88{,}52\,\%, \mathrm{CV}=1{,}66\,\%$) y MPI+OpenMP alcanza \textbf{$3{,}47\times$} (\texttt{1x4}), \textbf{$3{,}48\times$} (\texttt{2x2}) y \textbf{$3{,}56\times$} (\texttt{4x1}, $E=88{,}92\,\%, \mathrm{CV}=1{,}11\,\%$), verificando en el rango evaluado ($1\le p \le 4$) las relaciones de Amdahl y Gustafson con fracciones seriales emp\'iricas de Karp--Flatt entre $0{,}018$ y $0{,}051$.
 \end{itemize}
 
-Para la carrera de Ingenier\'ia Inform\'atica de la UAJMS en Yacuiba, el proyecto entrega un laboratorio vivo de c\'odigo abierto que vincula contenidos curriculares de historia regional con la ingenier\'ia de sistemas paralelos verificables. Como trabajo futuro se proyecta ejecutar el mismo protocolo de $K=16$ particiones fijas sobre un cl\'uster multinodo de computadores de laboratorio interconectados por switch Ethernet f\'isico para caracterizar emp\'iricamente los par\'ametros $(\alpha,\beta)$ de red y escalar $p>4$.
+\textbf{Impacto social y educativo:} Para la carrera de Ingenier\'ia Inform\'atica de la UAJMS en Yacuiba \cite{uajms_firnt}, el proyecto entrega un laboratorio vivo de c\'odigo abierto que vincula contenidos curriculares de historia regional (campa\~na de la Guerra del Chaco con modo aula, glosario y cuestionarios verificados) con la ingenier\'ia de sistemas paralelos medibles sobre hardware disponible en la universidad. \textbf{Impacto productivo potencial:} El mismo patr\'on algor\'itmico de simulaci\'on Monte Carlo paralela con reducci\'on determinista constituye la base computacional para modelos de estimaci\'on de riesgo agroclim\'atico, h\'idrico y log\'istico en la provincia Gran Chaco. Como trabajo futuro se proyecta ejecutar el protocolo de $K=16$ particiones fijas sobre el cl\'uster multinodo de computadores Dell OptiPlex 7010 de laboratorio interconectados por switch Ethernet f\'isico para caracterizar emp\'iricamente los par\'ametros $(\alpha,\beta)$ de red y escalar a $p>4$.
 
 %=====================================================================
 \begin{thebibliography}{17}
@@ -515,10 +519,10 @@ Para la carrera de Ingenier\'ia Inform\'atica de la UAJMS en Yacuiba, el proyect
 Banco Central de Bolivia, ``Memoria del {VIII} Concurso de Ensayo Escolar,'' La Paz, Bolivia, 2015. [En l\'inea]. Disponible: \url{https://www.bcb.gob.bo/webdocs/concurso/VIII/memoria_2015.pdf}
 
 \bibitem{ine2014}
-Instituto Nacional de Estad\'istica (INE Bolivia), ``La poblaci\'on de la provincia {Gran Chaco} creci\'o en 26,79\,\% entre los Censos 2001 y 2012,'' Nota de prensa, Tarija, Bolivia, ago. 2014.
+Instituto Nacional de Estad\'istica (INE Bolivia), ``La poblaci\'on de la provincia {Gran Chaco} creci\'o en 26,79\,\% entre los Censos 2001 y 2012,'' Nota de prensa, Tarija, Bolivia, ago. 2014. [En l\'inea]. Disponible: \url{https://anda4.ine.gob.bo/ANDA4_2/index.php/catalog/184/download/895}
 
-\bibitem{iyarakua2024}
-Facultad de Ingenier\'ia de Recursos Naturales y Tecnolog\'ia, UAJMS, ``Revista Cient\'ifica {IYARAKUAA} -- Due\~no del conocimiento,'' \emph{Rev. Cient. IYARAKUAA}, vol.~5, no.~14, oct. 2024, ISSN 2707-4064.
+\bibitem{uajms_firnt}
+Universidad Aut\'onoma Juan Misael Saracho (UAJMS), ``Facultad de Ingenier\'ia de Recursos Naturales y Tecnolog\'ia ({FIRNT}) -- Oferta Acad\'emica: Carrera de Ingenier\'ia Inform\'atica,'' Campus Universitario, Zona Limitas, Yacuiba, Tarija, Bolivia, 2025. [En l\'inea]. Disponible: \url{https://www.uajms.edu.bo/firnt/}
 
 \bibitem{pacheco2011}
 P.~Pacheco, \emph{An Introduction to Parallel Programming}. Burlington, MA, USA: Morgan Kaufmann, 2011.
