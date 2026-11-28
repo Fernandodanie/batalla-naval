@@ -20,3 +20,7 @@ cluster/*.csv
 tools/voz/prueba/
 __pycache__/
 *.pyc
+/kernels/montecarlo_mpi
+/kernels/pingpong_mpi
+/kernels/montecarlo_omp_academic
+docs/Github enlace del Proyecto.txt
