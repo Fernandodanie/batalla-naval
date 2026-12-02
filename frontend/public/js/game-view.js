@@ -59,6 +59,7 @@ export class GameView {
     window.removeEventListener('pointercancel', this.dragCancelHandler);
     window.removeEventListener('blur', this.dragCancelHandler);
     Object.values(this.boards).forEach((board) => board?.destroy());
+    this.boards = {};
     this.drag = null;
   }
 
@@ -69,6 +70,8 @@ export class GameView {
     this.hold = null;
     this.deadlineAt = null;
     this.state = null;
+    Object.values(this.boards).forEach((board) => board?.destroy());
+    this.boards = {};
     this.narrator.reset();
   }
 
@@ -410,7 +413,7 @@ export class GameView {
     const node = el('span', { class: cls, 'aria-hidden': 'true' });
     node.style.setProperty('--len', String(unit.length));
     const spec = atlas.ok ? unitSpec(tileFor(16), this.state?.biome ?? 'water', unit.length, unit.id, false, 'normal') : null;
-    if (spec) applySprite(node, spec);
+    if (spec) applySprite(node, spec, { animate: false });
     else node.style.setProperty('--img', unitImage(this.state?.biome ?? 'water', unit.length, unit.id, false));
     return node;
   }

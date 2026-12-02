@@ -17,8 +17,9 @@ const loadSheets = () => Object.fromEntries([32, 16].map((t) => {
   return [t, { tile: t, meta: meta.sprites, url: `url("img/${meta.image}")`, ...pngSize(meta.image) }];
 }));
 
-const { atlas, slotOf, tileFor, unitSpec, fxSpec } = await import('../public/js/atlas.js');
+const { atlas, liveSpriteCount, slotOf, tileFor, unitSpec, fxSpec } = await import('../public/js/atlas.js');
 const { createBoard } = await import('../public/js/board.js');
+const { settings } = await import('../public/js/settings.js');
 
 test('el atlas tiene todas las unidades, orientaciones y estados, dentro de los límites de la imagen', () => {
   const sheets = loadSheets();
@@ -154,5 +155,81 @@ test('pantalla de campañas: lista, misiones bloqueadas para invitados, ficha y 
   } finally {
     globalThis.fetch = realFetch;
     await srv.close();
+  }
+});
+
+test('fuego, humo y unidades dañadas/hundidas animan cuadros, respetan ajustes y se limpian sin fugas', async () => {
+  settings.reset();
+  Object.assign(atlas, { ok: true, sheets: loadSheets() });
+  const box = document.createElement('div');
+  document.body.append(box);
+  const b = createBoard(box, 8, { biome: 'water' });
+  try {
+    const shots = new Array(64).fill(0);
+    shots[1] = 2; // impacto -> fuego animado (4f)
+    shots[20] = 1; // agua -> ondas en casilla (4f en modo full)
+    shots[32] = 3; shots[33] = 3; shots[34] = 3; // unidad hundida -> sprite sunk (2f) + humo sobre restos (4f)
+    b.paint({
+      shots,
+      ships: [
+        { id: '3-0', length: 3, cells: [0, 1, 2], sunk: false, state: 'smoking' },
+        { id: '3-1', length: 3, cells: [32, 33, 34], sunk: true, state: 'sunk' },
+      ],
+    });
+
+    const fire = box.querySelector('.mark.hit.px');
+    const smoking = box.querySelector('.sprite.px:not(.dead)');
+    const wreck = box.querySelector('.sprite.dead.px');
+    const wreckSmokes = box.querySelectorAll('.mark.sunk.wreck-smoke.px');
+    const miss = box.querySelector('.mark.miss.px');
+    assert.ok(fire && smoking && wreck && miss);
+    assert.equal(wreckSmokes.length, 2, 'unidad hundida de 3 casillas muestra humo puntual sin tapar todos los restos');
+    assert.ok(liveSpriteCount() >= 5, 'registra sprites multi-cuadro activos');
+
+    const before = {
+      fire: fire.style.backgroundPosition,
+      smoking: smoking.style.backgroundPosition,
+      smoke: wreckSmokes[0].style.backgroundPosition,
+      miss: miss.style.backgroundPosition,
+    };
+    await new Promise((r) => setTimeout(r, 270));
+    assert.notEqual(fire.style.backgroundPosition, before.fire, 'el fuego avanza de cuadro');
+    assert.notEqual(smoking.style.backgroundPosition, before.smoking, 'la unidad humeante avanza de cuadro');
+    assert.notEqual(wreckSmokes[0].style.backgroundPosition, before.smoke, 'el humo sobre restos avanza de cuadro');
+    assert.notEqual(miss.style.backgroundPosition, before.miss, 'la marca de agua anima solo en modo completo');
+
+    // Modo ligero: mantiene fuego y humo, pero deja estática la marca de fallo en agua.
+    settings.set({ animations: 'light' });
+    b.paint({
+      shots,
+      ships: [
+        { id: '3-0', length: 3, cells: [0, 1, 2], sunk: false, state: 'smoking' },
+        { id: '3-1', length: 3, cells: [32, 33, 34], sunk: true, state: 'sunk' },
+      ],
+    });
+    const missLight = box.querySelector('.mark.miss.px');
+    const missLightPos = missLight.style.backgroundPosition;
+    const fireLightPos = fire.style.backgroundPosition;
+    await new Promise((r) => setTimeout(r, 270));
+    assert.equal(missLight.style.backgroundPosition, missLightPos, 'en modo ligero la marca de agua queda fija');
+    assert.notEqual(fire.style.backgroundPosition, fireLightPos, 'en modo ligero el fuego sigue vivo');
+
+    // Modo desactivado: congela todos los sprites en el cuadro 0 y detiene los cambios.
+    settings.set({ animations: 'off' });
+    const frozenFire = fire.style.backgroundPosition;
+    const frozenSmoke = wreckSmokes[0].style.backgroundPosition;
+    assert.equal(frozenFire, fxSpec(32, 'fire').pos(0));
+    assert.equal(frozenSmoke, fxSpec(32, 'smoke').pos(0));
+    await new Promise((r) => setTimeout(r, 270));
+    assert.equal(fire.style.backgroundPosition, frozenFire);
+    assert.equal(wreckSmokes[0].style.backgroundPosition, frozenSmoke);
+
+    // Al destruir el tablero no quedan sprites colgados en el bucle del atlas.
+    b.destroy();
+    assert.equal(liveSpriteCount(), 0, 'sin fugas al destruir el tablero');
+  } finally {
+    b.destroy();
+    box.remove();
+    settings.reset();
   }
 });

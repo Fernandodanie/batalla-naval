@@ -111,7 +111,7 @@ test('renderQuiz: si falla la conexión avisa y deja reintentar; un invitado ve 
   box.remove();
 });
 
-test('Narrator liga el retrato a los MP3 de combate y corta la voz al terminar la ronda', async () => {
+test('Narrator liga el retrato a los MP3 de combate, reproduce victoria/derrota al terminar y no repite', async () => {
   settings.reset();
   const story = publicStory(getStory('chaco', 1));
   const n = new Narrator({ getStory: () => story });
@@ -123,6 +123,8 @@ test('Narrator liga el retrato a los MP3 de combate y corta la voz al terminar l
     pause() { this.paused = true; }
   };
   const clips = Object.entries(story.events).map(([event, text]) => clipId(speakable(militaryText(text, event))));
+  const winId = clipId(speakable(militaryText(story.events.win, 'win')));
+  const loseId = clipId(speakable(militaryText(story.events.lose, 'lose')));
   await loadClips(async () => ({ ok: true, json: async () => ({ clips }) }));
   try {
     n.update(state({ status: 'placing' }), 'A');
@@ -130,6 +132,7 @@ test('Narrator liga el retrato a los MP3 de combate y corta la voz al terminar l
     assert.equal(talking(), false);
     n.update(state(), 'A');
     assert.equal(audios.length, 1);
+    assert.equal(audios[0].playbackRate, 1.4);
     assert.equal(talking(), false, 'una solicitud pendiente no activa la boca');
     audios[0].onplaying();
     assert.equal(talking(), true);
@@ -142,21 +145,87 @@ test('Narrator liga el retrato a los MP3 de combate y corta la voz al terminar l
     n.update(state({ hits: 2, enemy: fleet(4, 1) }), 'A');
     audios[1].onplaying();
     assert.equal(talking(), true);
-    n.update(state({ hits: 8, status: 'over', winner: 'A' }), 'A');
-    assert.equal(audios.length, 2);
-    assert.equal(audios[1].paused, true);
-    assert.equal(talking(), false);
-    assert.equal($('#narrator').hidden, true);
 
-    n.update(state({ round: 2 }), 'A');
+    // Fin de misión (victoria): interrumpe el hito previo de combate y reproduce el clip de victoria sin ocultarse antes de tiempo.
+    n.update(state({ hits: 8, status: 'over', winner: 'A', enemy: fleet(4, 4) }), 'A');
     assert.equal(audios.length, 3);
+    assert.equal(audios[1].paused, true, 'corta el clip previo de combate para dar paso al cierre');
+    assert.ok(audios[2].src.includes(`${winId}.mp3`), 'reproduce el MP3 militar de victoria');
+    assert.equal(audios[2].playbackRate, 1.4, 'mantiene velocidad 1.4×');
+    assert.equal($('#narrator').hidden, false, 'mantiene el contenedor del retrato disponible durante el cierre');
     audios[2].onplaying();
+    assert.equal(talking(), true);
+
+    // Nuevas actualizaciones de estado en 'over' (voto de revancha, guardado de progreso...) no repiten ni cortan la narración.
+    n.update(state({ hits: 8, status: 'over', winner: 'A', enemy: fleet(4, 4) }), 'A');
+    assert.equal(audios.length, 3, 'no repite el audio de victoria');
+    assert.equal(audios[2].paused, undefined, 'no interrumpe la narración en curso');
+    audios[2].onended();
+    assert.equal(talking(), false);
+    assert.equal($('#narrator').hidden, true, 'al terminar la narración de cierre el retrato se retira');
+
+    // Segunda ronda (derrota) y corte limpio al desactivar narración o cambiar a colocación.
+    n.update(state({ round: 2, status: 'placing' }), 'A');
+    assert.equal($('#narrator').hidden, true);
+    n.update(state({ round: 2, status: 'over', winner: 'B', mine: fleet(4, 4) }), 'A');
+    assert.equal(audios.length, 4);
+    assert.ok(audios[3].src.includes(`${loseId}.mp3`), 'reproduce el MP3 militar de derrota');
+    assert.equal(audios[3].playbackRate, 1.4);
+    audios[3].onplaying();
     settings.set({ narration: false });
-    n.update(state({ round: 2 }), 'A');
-    assert.equal(audios[2].paused, true);
+    n.update(state({ round: 2, status: 'over', winner: 'B', mine: fleet(4, 4) }), 'A');
+    assert.equal(audios[3].paused, true);
     assert.equal($('#narrator').hidden, true);
     n.update({ ...state(), mission: null }, 'A');
-    assert.equal(audios.length, 3);
+    assert.equal(audios.length, 4);
+  } finally {
+    n.destroy();
+    settings.reset();
+    delete globalThis.Audio;
+  }
+});
+
+test('Narrator reproduce el cierre en la última misión de campaña y existen los 40 clips de fin de misión', async () => {
+  settings.reset();
+  const vozIndex = JSON.parse(readFileSync(new URL('../public/audio/voz/index.json', import.meta.url), 'utf8'));
+  const diskClips = new Set(vozIndex.clips);
+  const { publicCampaigns } = await import('../../backend/src/domain/campaigns.js');
+  const allCampaigns = publicCampaigns();
+  let checked = 0;
+  for (const camp of allCampaigns) {
+    for (const m of camp.missions) {
+      const story = publicStory(getStory(camp.id, m.id));
+      for (const ev of ['win', 'lose']) {
+        const id = clipId(speakable(militaryText(story.events[ev], ev)));
+        assert.ok(diskClips.has(id), `falta clip ${ev} para ${camp.id}#${m.id} (${id})`);
+        checked += 1;
+      }
+    }
+  }
+  assert.equal(checked, 40);
+
+  // Probar específicamente la última misión de Guerra del Chaco (misión 6 de 6).
+  const lastStory = publicStory(getStory('chaco', 6));
+  const n = new Narrator({ getStory: () => lastStory });
+  const audios = [];
+  globalThis.Audio = class {
+    constructor(src) { this.src = src; audios.push(this); }
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+  };
+  await loadClips(async () => ({ ok: true, json: async () => vozIndex }));
+  try {
+    const lastState = {
+      ...state({ status: 'over', winner: 'A', enemy: fleet(4, 4), hits: 10 }),
+      mission: { campaignId: 'chaco', missionId: 6 },
+    };
+    const expectedWin = clipId(speakable(militaryText(lastStory.events.win, 'win')));
+    n.update(lastState, 'A');
+    assert.equal(audios.length, 1);
+    assert.ok(audios[0].src.includes(`${expectedWin}.mp3`));
+    assert.equal(audios[0].playbackRate, 1.4);
+    n.reset();
+    assert.equal(audios[0].paused, true, 'abandonar pantalla detiene el audio');
   } finally {
     n.destroy();
     settings.reset();

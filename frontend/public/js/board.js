@@ -1,5 +1,6 @@
 import { el } from './dom.js';
-import { applySprite, atlas, fxSpec, tileFor, unitSpec } from './atlas.js';
+import { applySprite, atlas, detachSprite, fxSpec, tileFor, unitSpec } from './atlas.js';
+import { animationsFull } from './settings.js';
 import { markerImage, unitImage } from './sprites.js';
 
 /** Marcador permanente de fallo según el terreno (pixel art). */
@@ -77,12 +78,14 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
     node.style.setProperty('grid-column', `${c + 1} / span ${horizontal ? len : 1}`);
   };
 
+  const dropNode = (node) => { detachSprite(node); node.remove(); };
+
   /** Una unidad como sprite del atlas (pixel art) o, si no hay atlas, como el dibujo SVG de antes. */
   const unitNode = (ship, sp, state, ghost = null) => {
     const dead = state === 'sunk';
     const n = el('div', { class: `sprite${dead ? ' dead' : ''}${ghost ? ` ghost ${ghost}` : ''}` });
     const spec = atlas.ok ? unitSpec(tile, container.dataset.biome, ship.length, ship.id, !sp.horizontal, state) : null;
-    if (spec) applySprite(n, spec);
+    if (spec) applySprite(n, spec, { offset: ship.cells?.[0] ?? 0, animate: !ghost });
     else n.style.setProperty('--img', unitImage(container.dataset.biome, ship.length, ship.id, !sp.horizontal));
     place(n, sp);
     return n;
@@ -93,13 +96,19 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
     const want = new Map();
     const mode = atlas.ok ? tile : 'svg';
     const drawnDead = new Set();
+    const wreckSmoke = new Set();
     for (const ship of ships ?? []) {
       if (!ship.cells?.length) continue;
       const override = hold?.ships && Object.hasOwn(hold.ships, ship.id) ? hold.ships[ship.id] : undefined;
       if (override === null) continue; // todavía no se revela (se hunde después del impacto)
       const state = override ?? ship.state ?? (ship.sunk ? 'sunk' : 'normal');
       const sp = spanOf(ship.cells);
-      if (state === 'sunk') for (const i of ship.cells) drawnDead.add(i);
+      if (state === 'sunk') {
+        ship.cells.forEach((cell, idx) => {
+          drawnDead.add(cell);
+          if (idx % 2 === 0) wreckSmoke.add(cell);
+        });
+      }
       want.set(`u:${ship.id}:${ship.cells[0]}:${sp.horizontal ? 'h' : 'v'}:${state}:${mode}`, () => unitNode(ship, sp, state));
     }
     if (preview?.def && preview.cells.length === preview.def.length) {
@@ -108,15 +117,29 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
       want.set(`g:${preview.def.id}:${preview.cells[0]}:${sp.horizontal ? 'h' : 'v'}:${preview.ok ? 1 : 0}:${mode}`, () => unitNode(ghost, sp, 'normal', preview.ok ? 'ok' : 'bad'));
     }
     if (shots) {
+      const fullAnim = animationsFull();
       for (let i = 0; i < shots.length; i++) {
         const v = shots[i];
         if (!v || hold?.index === i) continue;
         const kind = v === 1 ? 'miss' : v === 3 ? 'sunk' : 'hit';
-        if (atlas.ok && kind === 'sunk' && drawnDead.has(i)) continue; // los restos de la unidad ya se ven en su sprite
-        want.set(`m:${i}:${kind}:${mode}`, () => {
+        if (atlas.ok && kind === 'sunk' && drawnDead.has(i)) {
+          if (!wreckSmoke.has(i)) continue; // los restos de la unidad ya se ven en su sprite; se conserva humo puntual
+          want.set(`m:${i}:wreck-smoke:${mode}`, () => {
+            const n = el('div', { class: 'mark sunk wreck-smoke' });
+            const fx = fxSpec(tile, 'smoke');
+            if (fx) applySprite(n, fx, { offset: i });
+            n.style.setProperty('grid-row', String(Math.floor(i / size) + 1));
+            n.style.setProperty('grid-column', String((i % size) + 1));
+            return n;
+          });
+          continue;
+        }
+        const missMode = kind === 'miss' ? (fullAnim ? 'f' : 's') : '';
+        want.set(`m:${i}:${kind}:${mode}:${missMode}`, () => {
           const n = el('div', { class: `mark ${kind}` });
           const fx = atlas.ok ? fxSpec(tile, kind === 'miss' ? MISS_FX[container.dataset.biome] ?? 'rippleMark' : kind === 'sunk' ? 'smoke' : 'fire') : null;
-          if (fx) applySprite(n, fx); else n.style.setProperty('--img', markerImage(kind, container.dataset.biome));
+          if (fx) applySprite(n, fx, { offset: i, animate: kind !== 'miss' || fullAnim });
+          else n.style.setProperty('--img', markerImage(kind, container.dataset.biome));
           n.style.setProperty('grid-row', String(Math.floor(i / size) + 1));
           n.style.setProperty('grid-column', String((i % size) + 1));
           return n;
@@ -131,7 +154,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
         return n;
       });
     }
-    for (const [key, node] of sprites) if (!want.has(key)) { node.remove(); sprites.delete(key); }
+    for (const [key, node] of sprites) if (!want.has(key)) { dropNode(node); sprites.delete(key); }
     for (const [key, make] of want) if (!sprites.has(key)) { const node = make(); sprites.set(key, node); layer.append(node); }
   }
 
@@ -163,7 +186,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
       container.removeEventListener('mouseover', handleHover);
       container.removeEventListener('mouseleave', handleLeave);
       resizeObserver?.disconnect();
-      for (const n of sprites.values()) n.remove();
+      for (const n of sprites.values()) dropNode(n);
       sprites.clear();
       if (mountedBoards.get(container) === board) mountedBoards.delete(container);
     },
@@ -174,7 +197,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
     paint({ shots = null, ships = null, last = null, preview = null, canShoot = false, hold = null } = {}) {
       lastArgs = { shots, ships, last, preview, canShoot, hold };
       const t = atlas.ok ? tileFor(cellPx()) : 32;
-      if (t !== tile) { tile = t; for (const n of sprites.values()) n.remove(); sprites.clear(); }
+      if (t !== tile) { tile = t; for (const n of sprites.values()) dropNode(n); sprites.clear(); }
       syncLayer({ shots, ships, preview, last, hold });
       const owner = new Map();
       if (ships) for (const s of ships) for (const i of s.cells) owner.set(i, s);

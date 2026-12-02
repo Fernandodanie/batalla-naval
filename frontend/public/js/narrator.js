@@ -128,18 +128,22 @@ export class Narrator {
   constructor({ getStory }) {
     this.getStory = getStory;
     this.key = null;
+    this.phase = null;
     this.fired = new Set();
     this.scope = Symbol();
     this.slot = $('#narrator');
     this.avatar = new Avatar($('#n-avatar'));
     this.unsubscribe = onSpeech((on, scope) => {
-      if (scope === this.scope) this.avatar.setTalking(on);
+      if (scope !== this.scope) return;
+      this.avatar.setTalking(on);
+      if (!on && this.phase === 'over' && this.slot) this.slot.hidden = true;
     });
   }
 
   reset() {
     stopSpeaking(this.scope);
     this.key = null;
+    this.phase = null;
     this.fired.clear();
     this.avatar.setTalking(false);
     if (this.slot) this.slot.hidden = true;
@@ -156,17 +160,21 @@ export class Narrator {
       this.reset();
       this.key = key;
     }
+    this.phase = s?.status ?? null;
     const story = key ? this.getStory(s.mission) : null;
     const portrait = this.avatar.setCampaign(s?.mission?.campaignId ?? null);
+    const activePhase = s?.status === 'battle' || s?.status === 'over';
     const narrate = story && (me === 'A' || me === 'B') && settings.get().narration;
-    if (this.slot) this.slot.hidden = !(narrate && portrait && s.status === 'battle');
-    if (!narrate || s.status !== 'battle') {
+    if (!narrate || !activePhase) {
       stopSpeaking(this.scope);
+      if (this.slot) this.slot.hidden = true;
       return;
     }
     const fresh = eventsReached(s, me).filter((k) => !this.fired.has(k));
     for (const event of fresh) this.fired.add(event);
     const event = fresh.findLast((k) => story.events?.[k]);
-    if (event && !speechPending()) speak(militaryText(story.events[event], event), { scope: this.scope });
+    const terminal = event === 'win' || event === 'lose';
+    if (event && (terminal || !speechPending())) speak(militaryText(story.events[event], event), { scope: this.scope });
+    if (this.slot) this.slot.hidden = !(portrait && (s.status === 'battle' || speechPending(this.scope)));
   }
 }

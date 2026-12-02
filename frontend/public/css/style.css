@@ -198,10 +198,13 @@ input.code { width: 6.5rem; text-align: center; letter-spacing: .25em; font-weig
 .sprite.ghost { opacity: .7; }
 .sprite.ghost.bad { filter: sepia(1) hue-rotate(-50deg) saturate(5); opacity: .8; }
 .mark { background: var(--img) center / 78% 78% no-repeat; image-rendering: pixelated; z-index: 2; animation: mk-pop .28s ease-out; }
+.mark.hit:not(.px) { animation: mk-pop .28s ease-out, mk-fire 1.1s ease-in-out infinite; }
 .mark.miss { background-size: 90% 90%; animation: mk-ripple .5s ease-out; }
 .mark.sunk { background-size: 70% 70%; }
+.mark.sunk.wreck-smoke { opacity: .84; }
 .lastmark { box-shadow: inset 0 0 0 3px var(--hl, #ffd83d); z-index: 3; }
 @keyframes mk-pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes mk-fire { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06) translateY(-1px); } }
 @keyframes mk-ripple { from { transform: scale(.3); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .mark { animation: none !important; } }
 

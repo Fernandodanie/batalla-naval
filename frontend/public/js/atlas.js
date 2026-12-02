@@ -4,7 +4,7 @@
  * Si el atlas no carga, `atlas.ok` queda en false y el tablero usa los sprites SVG de sprites.js.
  */
 
-import { animationsOff } from './settings.js';
+import { animationsOff, settings } from './settings.js';
 
 export const atlas = { ok: false, sheets: {} };
 
@@ -65,12 +65,75 @@ export const unitSpec = (tile, biome, length, id, vertical, state) =>
   spec(atlas.sheets[tile], `${biome}/${slotOf(length, id)}/${vertical ? 'v' : 'h'}/${state}`);
 export const fxSpec = (tile, name) => spec(atlas.sheets[tile], `fx/${name}`);
 
-/** Pinta el cuadro fijo de una unidad, ficha o marcador permanente. */
-export function applySprite(node, sp) {
+const FRAME_MS = 220;
+const live = new Map(); // nodo → { sp, offset }
+let frame = 0;
+let timer = null;
+
+function stopTimer() {
+  if (timer === null) return;
+  clearInterval(timer);
+  timer = null;
+}
+
+function startTimer() {
+  if (timer !== null || reduced() || !live.size) return;
+  timer = setInterval(tick, FRAME_MS);
+  timer.unref?.();
+}
+
+function freezeLive() {
+  stopTimer();
+  for (const [node, entry] of live) {
+    if (!node.isConnected) { live.delete(node); continue; }
+    node.style.backgroundPosition = entry.sp.pos(0);
+  }
+}
+
+function tick() {
+  if (!live.size) { stopTimer(); return; }
+  if (reduced()) { freezeLive(); return; }
+  if (globalThis.document?.visibilityState === 'hidden') return;
+  frame += 1;
+  for (const [node, { sp, offset }] of live) {
+    if (!node.isConnected) { live.delete(node); continue; }
+    node.style.backgroundPosition = sp.pos((frame + offset) % sp.frames);
+  }
+  if (!live.size) stopTimer();
+}
+
+function syncMotion() {
+  for (const node of live.keys()) if (!node.isConnected) live.delete(node);
+  if (reduced()) { freezeLive(); return; }
+  if (live.size) startTimer();
+  else stopTimer();
+}
+
+settings.on(syncMotion);
+
+/** Quita un sprite de la lista animada (al eliminar el nodo o destruir el tablero). */
+export function detachSprite(node) {
+  if (!node) return;
+  live.delete(node);
+  if (!live.size) stopTimer();
+}
+
+/** Cantidad de sprites animados activos en el atlas. */
+export const liveSpriteCount = () => live.size;
+
+/** Pinta un sprite de unidad, ficha o marcador y anima los de varios cuadros (fuego, humo, explosión, restos). */
+export function applySprite(node, sp, { offset = 0, animate = true } = {}) {
   node.classList.add('px');
   node.style.backgroundImage = sp.image;
   node.style.backgroundSize = sp.size;
-  node.style.backgroundPosition = sp.pos(0);
+  if (animate && sp.frames > 1) {
+    live.set(node, { sp, offset });
+    node.style.backgroundPosition = reduced() ? sp.pos(0) : sp.pos((frame + offset) % sp.frames);
+    startTimer();
+  } else {
+    detachSprite(node);
+    node.style.backgroundPosition = sp.pos(0);
+  }
 }
 
 /** Reproduce un efecto una sola vez sobre un nodo (proyectil, salpicadura, explosión...) y lo quita al terminar. */
@@ -85,5 +148,6 @@ export function playOnce(node, sp, { fps = 14, onEnd } = {}) {
     if (f >= sp.frames) { clearInterval(id); onEnd?.(); return; }
     node.style.backgroundPosition = sp.pos(f);
   }, 1000 / fps);
+  id.unref?.();
   return () => clearInterval(id);
 }

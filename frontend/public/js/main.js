@@ -257,6 +257,7 @@ async function boot() {
     onLamina: (l) => campaigns.openLamina(l),
     quiz: (campaignId, missionId, answers) => api.quiz(campaignId, missionId, answers),
     onNextMission: (m) => {
+      stopSpeaking();
       const launch = () => { if (net.send({ t: 'leave' })) pendingMission = m; };
       if (!campaigns.briefNext(m.campaignId, m.next, launch)) launch();
     },
