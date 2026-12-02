@@ -8,7 +8,9 @@ import { getStory, publicStory } from '../../backend/src/content/index.js';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 const dom = new JSDOM(html, { url: 'http://localhost/' });
 Object.assign(globalThis, { document: dom.window.document, window: dom.window, location: dom.window.location, localStorage: dom.window.localStorage });
-const { Narrator, eventsReached, renderQuiz, renderStoryDetails, typeInto } = await import('../public/js/narrator.js');
+const { Narrator, eventsReached, renderQuiz, renderStoryDetails } = await import('../public/js/narrator.js');
+const { clipId, loadClips, speakable } = await import('../public/js/voice.js');
+const { militaryText } = await import('../public/js/military-voice.js');
 const { gradeQuiz } = await import('../../backend/src/domain/quiz.js');
 const { settings } = await import('../public/js/settings.js');
 const $ = (s) => document.querySelector(s);
@@ -40,16 +42,6 @@ test('eventsReached: sin misión, sin jugador o sin partida no hay narración', 
 test('«a medias» no se dispara con una sola unidad ni cuando ya se hundió todo', () => {
   assert.ok(!eventsReached(state({ enemy: fleet(1, 0) }), 'A').includes('half'));
   assert.ok(!eventsReached(state({ status: 'over', winner: 'A', enemy: fleet(3, 3) }), 'A').includes('half'));
-});
-
-test('typeInto: instantáneo y también completable de golpe', () => {
-  const n = document.createElement('p');
-  typeInto(n, 'hola', { instant: true });
-  assert.equal(n.textContent, 'hola');
-  const finish = typeInto(n, 'una frase larga', { cps: 5 });
-  assert.notEqual(n.textContent, 'una frase larga');
-  finish();
-  assert.equal(n.textContent, 'una frase larga');
 });
 
 test('renderStoryDetails: muestra datos y fuentes, con enlaces seguros y sin interpretar HTML', () => {
@@ -119,60 +111,55 @@ test('renderQuiz: si falla la conexión avisa y deja reintentar; un invitado ve 
   box.remove();
 });
 
-test('Narrator: muestra cada frase una vez, la oculta con «×» y se reinicia en cada partida', () => {
+test('Narrator liga el retrato a los MP3 de combate y corta la voz al terminar la ronda', async () => {
   settings.reset();
-  settings.set({ animations: 'off' }); // sin máquina de escribir: el texto sale completo
   const story = publicStory(getStory('chaco', 1));
   const n = new Narrator({ getStory: () => story });
-  assert.equal($('#narrator').hidden, true);
+  const audios = [];
+  const talking = () => $('#n-avatar').classList.contains('talking');
+  globalThis.Audio = class {
+    constructor(src) { this.src = src; audios.push(this); }
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+  };
+  const clips = Object.entries(story.events).map(([event, text]) => clipId(speakable(militaryText(text, event))));
+  await loadClips(async () => ({ ok: true, json: async () => ({ clips }) }));
+  try {
+    n.update(state({ status: 'placing' }), 'A');
+    assert.equal(audios.length, 0);
+    assert.equal(talking(), false);
+    n.update(state(), 'A');
+    assert.equal(audios.length, 1);
+    assert.equal(talking(), false, 'una solicitud pendiente no activa la boca');
+    audios[0].onplaying();
+    assert.equal(talking(), true);
+    n.update(state({ hits: 1 }), 'A');
+    assert.equal(audios.length, 1, 'un hito durante otra lectura no abre un segundo reproductor');
+    audios[0].onended();
+    assert.equal(talking(), false);
+    n.update(state({ hits: 1 }), 'A');
+    assert.equal(audios.length, 1, 'un estado repetido no vuelve a leer el hito');
+    n.update(state({ hits: 2, enemy: fleet(4, 1) }), 'A');
+    audios[1].onplaying();
+    assert.equal(talking(), true);
+    n.update(state({ hits: 8, status: 'over', winner: 'A' }), 'A');
+    assert.equal(audios.length, 2);
+    assert.equal(audios[1].paused, true);
+    assert.equal(talking(), false);
+    assert.equal($('#narrator').hidden, true);
 
-  n.update(state({ status: 'placing' }), 'A');
-  assert.equal($('#narrator').hidden, true, 'todavía no empezó la batalla');
-
-  n.update(state(), 'A');
-  assert.equal($('#narrator').hidden, false);
-  assert.equal($('#n-text').textContent, story.events.start);
-  assert.equal($('#n-sr').textContent, story.events.start, 'el lector de pantalla recibe la frase completa');
-  assert.equal($('#n-text').getAttribute('aria-hidden'), 'true', 'el texto que se escribe letra a letra no se anuncia');
-  assert.match($('#n-meta').textContent, /Boquerón/);
-
-  n.update(state({ hits: 1 }), 'A');
-  assert.equal($('#n-text').textContent, story.events.firstHit);
-  assert.equal($('#n-log').children.length, 1, 'la frase anterior queda en el registro');
-
-  n.update(state({ hits: 1 }), 'A'); // mismo estado: no repite
-  assert.equal($('#n-log').children.length, 1);
-
-  $('#n-close').click();
-  assert.equal($('#narrator').hidden, true);
-  n.update(state({ hits: 2, enemy: fleet(4, 1) }), 'A');
-  assert.equal($('#narrator').hidden, true, 'sigue oculto hasta la próxima partida');
-
-  n.update(state({ round: 2 }), 'A');
-  assert.equal($('#narrator').hidden, false, 'nueva ronda: vuelve a mostrarse');
-  assert.equal($('#n-text').textContent, story.events.start);
-});
-
-test('Narrator: respeta el ajuste «Narración» y no aparece fuera de las misiones', () => {
-  settings.reset();
-  settings.set({ animations: 'off', narration: false });
-  const story = publicStory(getStory('chaco', 1));
-  const n = new Narrator({ getStory: () => story });
-  n.update(state(), 'A');
-  assert.equal($('#narrator').hidden, true);
-  settings.set({ narration: true });
-  n.update({ ...state(), mission: null }, 'A');
-  assert.equal($('#narrator').hidden, true, 'una partida normal no tiene narración');
-});
-
-test('«Datos y fuentes» abre el diálogo con la historia de la misión en curso', () => {
-  settings.reset();
-  settings.set({ animations: 'off' });
-  const story = publicStory(getStory('chaco', 5));
-  const n = new Narrator({ getStory: () => story });
-  n.update({ ...state(), mission: { campaignId: 'chaco', missionId: 5 } }, 'A');
-  $('#n-facts').click();
-  assert.equal($('#story-dialog').hasAttribute('open'), true);
-  assert.match($('#story-body').textContent, /mayo de 1934|20 de mayo/);
-  assert.ok($('#story-body').querySelectorAll('a[href^="https://"]').length >= 1);
+    n.update(state({ round: 2 }), 'A');
+    assert.equal(audios.length, 3);
+    audios[2].onplaying();
+    settings.set({ narration: false });
+    n.update(state({ round: 2 }), 'A');
+    assert.equal(audios[2].paused, true);
+    assert.equal($('#narrator').hidden, true);
+    n.update({ ...state(), mission: null }, 'A');
+    assert.equal(audios.length, 3);
+  } finally {
+    n.destroy();
+    settings.reset();
+    delete globalThis.Audio;
+  }
 });

@@ -84,7 +84,7 @@ export function muzzle(fromRect, biome = 'water') {
   const c = styleFor(biome).flash;
   const n = el('div', { class: 'fx-flash' });
   n.style.setProperty('--c', c);
-  return ephemeral(n, [{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 170, easing: 'steps(4)' }, at);
+  return ephemeral(n, [{ transform: 'scale(.5)', opacity: .7 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 140, easing: 'ease-out' }, at);
 }
 
 function trailDot(at, color, size) {
@@ -141,15 +141,13 @@ function playLoop(s) {
   s.stop = () => clearInterval(id);
 }
 
-/** Ondas que se expanden en el agua después de una salpicadura. */
+/** Una onda breve después de una salpicadura. */
 export function ripple(at, size) {
   if (!animationsFull()) return Promise.resolve();
-  const ring = (delay) => {
-    const n = el('div', { class: 'fx-ring' });
-    n.style.width = `${size}px`; n.style.height = `${Math.round(size * 0.6)}px`; n.style.marginLeft = `${-size / 2}px`; n.style.marginTop = `${-size * 0.3}px`;
-    return ephemeral(n, [{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 520, delay, easing: 'steps(6)' }, at);
-  };
-  return Promise.all([ring(0), ring(140)]);
+  const n = el('div', { class: 'fx-ring' });
+  n.style.width = `${size}px`; n.style.height = `${Math.round(size * 0.6)}px`;
+  n.style.marginLeft = `${-size / 2}px`; n.style.marginTop = `${-size * 0.3}px`;
+  return ephemeral(n, [{ transform: 'scale(.4)', opacity: .65 }, { transform: 'scale(1.4)', opacity: 0 }], { duration: 360, easing: 'ease-out' }, at);
 }
 
 /** Impacto en una casilla: salpicadura/polvo/hojas si falla; explosión si acierta; explosión grande al hundir (sobre toda la unidad). */
@@ -178,14 +176,6 @@ export function popText(text, at, { color = '#f2b823' } = {}) {
     { transform: 'translate(-50%,-14px) scale(1.15)', opacity: 1, offset: 0.25 },
     { transform: 'translate(-50%,-34px) scale(1)', opacity: 0 },
   ], { duration: 1100, easing: 'steps(10)' }, at);
-}
-
-/** Destello de pantalla completa (hundimiento / último golpe). */
-export function screenFlash(color = '#ffffff', { peak = 0.35, ms = 260 } = {}) {
-  if (!animationsFull()) return Promise.resolve();
-  const n = el('div', { class: 'fx-screen' });
-  n.style.background = color;
-  return ephemeral(n, [{ opacity: peak }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
 }
 
 /** Sacude un elemento un instante (hundimiento), si el jugador no la desactivó. */

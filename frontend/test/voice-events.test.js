@@ -32,8 +32,8 @@ test('el fin tardío de una lectura cancelada no apaga la siguiente', () => {
   const second = utterances.at(-1);
   first.onerror(); // el navegador avisa tarde de que la primera se canceló
   second.onstart();
-  assert.deepEqual(seen, [true, true]);
+  assert.deepEqual(seen, [true, false, true]);
   stopSpeaking();
-  assert.deepEqual(seen, [true, true, false]);
+  assert.deepEqual(seen, [true, false, true, false]);
   off();
 });

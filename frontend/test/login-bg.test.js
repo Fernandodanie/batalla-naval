@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { afterEach, mock, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 
-const dom = new JSDOM('<!doctype html><body><div id="login-bg"></div></body>', { url: 'http://localhost/' });
+const dom = new JSDOM('<!doctype html><body><div id="login-bg"></div></body>', { url: 'http://localhost/', pretendToBeVisual: true });
 Object.assign(globalThis, { document: dom.window.document, window: dom.window, localStorage: dom.window.localStorage, Element: dom.window.Element });
 const bg = await import('../public/js/login-bg.js');
 

@@ -13,7 +13,7 @@
  *  - Nada suena hasta que la persona toca la página. Se intenta arrancar al mostrar la pantalla y, si el navegador lo deja en espera,
  *    empieza con el primer toque, clic o tecla (en la entrada, el botón de sonido late mientras espera).
  *  - Usa Web Audio: decodifica el archivo una vez y lo repite sin cortes (las pistas se compusieron en bucle perfecto).
- *  - Respeta el silencio de los efectos (`sound.muted`, guardado en `bn.muted`) y el ajuste «Música de fondo»; se pausa con la pestaña oculta.
+ *  - Comparte AudioContext con los efectos. Respeta el silencio global y se pausa con la pestaña oculta.
  *  - Memoria: un archivo decodificado pesa ~15–23 MB. La pista de la entrada se suelta al salir de ella; las dos de ambiente se conservan
  *    porque se alternan a menudo (inicio ↔ partida).
  */
@@ -45,8 +45,11 @@ export class MusicDirector {
   #want = null;               // pista que corresponde a la pantalla actual
   #screen = null;
   #cur = null;                // { id, src, gain } la que suena (o está entrando)
+  #out = null;                // pista saliente durante el fundido
   #gen = 0;                   // invalida arranques pendientes cuando cambia el objetivo
-  #armed = false; #onWait; #env;
+  #gesture = null; #onWait; #env;
+  #ducked = false;
+  #suspending = null;
 
   /**
    * @param {{onWait?:(waiting:boolean)=>void, env?:{AudioContext?:Function, fetch?:Function}}} [opts]
@@ -72,6 +75,7 @@ export class MusicDirector {
 
   /** Baja la música mientras se lee la narración en voz alta (y la devuelve después). */
   duck(on) {
+    this.#ducked = on;
     if (!this.#master) return;
     const t = this.#ctx.currentTime;
     this.#master.gain.cancelScheduledValues(t);
@@ -90,25 +94,36 @@ export class MusicDirector {
   }
 
   #apply() {
+    const gen = ++this.#gen;
     const want = this.#enabled() ? this.#want : null;
-    if (want === (this.#cur?.id ?? null)) { this.#retarget(); return; }
-    if (!want) { this.#gen += 1; this.#fadeOut(FADE_OUT_S); this.#onWait(false); return; }
-    this.#play(want);
+    if (!want) {
+      this.#clearGesture();
+      if (this.#cur) this.#fadeOut(FADE_OUT_S);
+      return;
+    }
+    if (globalThis.document?.hidden || this.#suspending) return;
+    if (want === this.#cur?.id && this.#ctx.state === 'running') { this.#retarget(); return; }
+    this.#play(want, gen);
   }
 
-  async #play(id) {
-    const gen = ++this.#gen;
+  async #play(id, gen) {
     const ctx = this.#context();
-    if (!ctx) return;
+    if (!ctx) {
+      if (globalThis.navigator?.userActivation?.hasBeenActive === false) this.#waitForGesture();
+      else this.#clearGesture();
+      return;
+    }
     if (ctx.state !== 'running') {
-      // Sin gesto previo, Chrome deja resume() pendiente (no falla): no se espera mucho y se pasa a esperar el primer toque.
+      // Sin gesto previo, Chrome deja resume() pendiente (no falla): se precarga la pista de portada para iniciar sin retraso al primer gesto.
+      if (id === 'login') this.#load(id);
       await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))]);
       if (gen !== this.#gen) return;
       if (ctx.state !== 'running') { this.#waitForGesture(); return; }
     }
-    this.#onWait(false);
+    this.#clearGesture();
+    if (this.#cur?.id === id) { this.#retarget(); return; }
     const buffer = await this.#load(id);
-    if (!buffer || gen !== this.#gen) return;
+    if (!buffer || gen !== this.#gen || globalThis.document?.hidden) return;
     this.#start(id, buffer);
   }
 
@@ -116,6 +131,7 @@ export class MusicDirector {
   #start(id, buffer) {
     const ctx = this.#ctx;
     const t = ctx.currentTime;
+    this.#stopOutgoing();
     const prev = this.#cur;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
@@ -131,6 +147,7 @@ export class MusicDirector {
   }
 
   #fadeOut(secs) {
+    this.#stopOutgoing();
     const prev = this.#cur;
     this.#cur = null;
     if (prev) this.#release(prev, secs);
@@ -141,15 +158,35 @@ export class MusicDirector {
     const ctx = this.#ctx;
     const t = ctx.currentTime;
     const g = entry.gain.gain;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
+    this.#hold(g, t);
     g.linearRampToValueAtTime(0.0001, t + secs);
-    try { entry.src.stop(t + secs + 0.05); } catch { /* ya estaba detenida */ }
-    entry.src.onended = () => {
-      entry.src.disconnect();
-      entry.gain.disconnect();
-      if (TRACKS[entry.id].releaseBuffer && this.#cur?.id !== entry.id) this.#loading.delete(entry.id);
-    };
+    this.#out = entry;
+    entry.src.onended = () => this.#disconnect(entry);
+    entry.src.stop(t + secs + 0.05);
+  }
+
+  #stopOutgoing() {
+    if (!this.#out) return;
+    const entry = this.#out;
+    try { entry.src.stop(); } catch { /* ya terminó */ }
+    this.#disconnect(entry);
+  }
+
+  #disconnect(entry) {
+    entry.src.onended = null;
+    entry.src.disconnect();
+    entry.gain.disconnect();
+    if (this.#out === entry) this.#out = null;
+    if (TRACKS[entry.id].releaseBuffer && this.#cur?.id !== entry.id && this.#want !== entry.id) this.#loading.delete(entry.id);
+  }
+
+  #hold(param, time) {
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(time);
+    else {
+      const value = param.value;
+      param.cancelScheduledValues(time);
+      param.setValueAtTime(value, time);
+    }
   }
 
   /** La pista sigue; solo cambió el volumen (control de Ajustes). */
@@ -157,8 +194,7 @@ export class MusicDirector {
     const cur = this.#cur;
     if (!cur) return;
     const t = this.#ctx.currentTime;
-    cur.gain.gain.cancelScheduledValues(t);
-    cur.gain.gain.setValueAtTime(cur.gain.gain.value, t);
+    this.#hold(cur.gain.gain, t);
     cur.gain.gain.linearRampToValueAtTime(this.#target(cur.id), t + RETARGET_S);
   }
 
@@ -167,12 +203,11 @@ export class MusicDirector {
   // ---------------------------------------------------------------- piezas
   #context() {
     if (this.#ctx) return this.#ctx;
-    const AC = this.#env.AudioContext ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!AC) return null;
     try {
-      this.#ctx = new AC();
+      this.#ctx = this.#env.AudioContext ? new this.#env.AudioContext() : sound.context({ allowAutoplay: this.#screen === 'welcome' });
+      if (!this.#ctx) return null;
       this.#master = this.#ctx.createGain();
-      this.#master.gain.value = 1;
+      this.#master.gain.value = this.#ducked ? DUCK : 1;
       this.#master.connect(this.#ctx.destination);
     } catch {
       this.#ctx = null;
@@ -185,37 +220,50 @@ export class MusicDirector {
     if (!this.#loading.has(id)) {
       const doFetch = this.#env.fetch ?? globalThis.fetch.bind(globalThis);
       this.#loading.set(id, (async () => {
-        try {
-          const res = await doFetch(TRACKS[id].src);
-          if (!res.ok) throw new Error(String(res.status));
-          return await this.#ctx.decodeAudioData(await res.arrayBuffer());
-        } catch {
-          this.#loading.delete(id);
-          return null;
-        }
-      })());
+        const res = await doFetch(TRACKS[id].src);
+        if (!res.ok) throw new Error(String(res.status));
+        return this.#ctx.decodeAudioData(await res.arrayBuffer());
+      })().catch(() => {
+        this.#loading.delete(id);
+        return null;
+      }));
     }
     return this.#loading.get(id);
   }
 
   #waitForGesture() {
-    // El botón de sonido solo late en la entrada: en el resto del juego se espera el primer toque en silencio.
+    // El botón lateral de sonido indica estado discreto en la entrada; cualquier interacción global activa el audio al instante.
     this.#onWait(this.#screen === 'welcome');
-    if (this.#armed) return;
-    this.#armed = true;
-    const go = () => {
-      window.removeEventListener('pointerdown', go, true);
-      window.removeEventListener('keydown', go, true);
-      this.#armed = false;
+    if (this.#gesture || !globalThis.window) return;
+    this.#gesture = (event) => {
+      if (event.target.closest?.('.js-sound')) return; // El botón activa el sonido con su propio clic.
+      if (event.type === 'pointerdown' && event.pointerType && event.pointerType !== 'mouse') return;
+      if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+      this.#clearGesture();
+      const ctx = this.#context();
+      if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
       this.#apply();
     };
-    window.addEventListener('pointerdown', go, { capture: true, once: true });
-    window.addEventListener('keydown', go, { capture: true, once: true });
+    for (const event of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(event, this.#gesture, true);
+  }
+
+  #clearGesture() {
+    if (this.#gesture) {
+      for (const event of ['pointerdown', 'pointerup', 'click', 'keydown']) window.removeEventListener(event, this.#gesture, true);
+      this.#gesture = null;
+    }
+    this.#onWait(false);
   }
 
   #onVisibility() {
-    const ctx = this.#ctx;
-    if (!ctx || !this.#cur) return;
-    if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
+    if (document.hidden) {
+      this.#gen += 1;
+      if (!this.#suspending && this.#ctx?.state === 'running') {
+        this.#suspending = this.#ctx.suspend().catch(() => {}).finally(() => {
+          this.#suspending = null;
+          if (!document.hidden) this.#apply();
+        });
+      }
+    } else this.#apply();
   }
 }

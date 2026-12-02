@@ -2,9 +2,10 @@ import { capitalize, termsFor } from './biomes.js';
 import { applySprite, atlas, tileFor, unitSpec } from './atlas.js';
 import { createBoard } from './board.js';
 import { $, add, clear, el, toast } from './dom.js';
-import { impact, muzzle, popText, projectile, screenFlash, shake } from './fx.js';
+import { impact, muzzle, popText, projectile, shake } from './fx.js';
+import { guideActions } from './guide.js';
 import { THUMB, laminaThumbUrl } from './laminas.js';
-import { Narrator, renderQuiz } from './narrator.js';
+import { Narrator, renderQuiz, renderStoryDetails } from './narrator.js';
 import { settings } from './settings.js';
 import { REASONS } from './messages.js';
 import { prefersReducedMotion } from './atlas.js';
@@ -33,20 +34,22 @@ export class GameView {
     this.boards = {};
     this.deadlineAt = null;
     this.timerKind = '';
+    this.shotNoticeTimer = null;
     this.lastKey = null;
     this.fxKey = null;
     this.hold = null;      // { side, index, ships }: lo que todavía no se debe mostrar porque el disparo está en vuelo
     this.shotToken = 0;
     this.hooks = { catalog: () => null, onNextMission() {}, onAchievements() {}, onLamina() {}, quiz: async () => { throw new Error('sin_cuestionario'); } };
     this.streak = { key: null, n: 0 };   // aciertos seguidos del jugador en esta partida
-    this.quiz = { key: null, node: null }; // preguntas del modo aula (se conservan mientras se ve el resultado)
-    this.narrator = new Narrator({ getStory: (m) => this.#storyOf(m) });
+    this.quizKey = null; // El formulario conserva las respuestas durante las actualizaciones del resultado.
+    this.narrator = new Narrator({ getStory: (m) => this.#missionOf(m)?.story });
     this.ticker = setInterval(() => this.#tick(), 250);
     this.#bind();
   }
 
   destroy() {
-    this.shotToken += 1;
+    this.deactivate();
+    this.narrator.destroy();
     clearInterval(this.ticker);
     document.removeEventListener('keydown', this.keyHandler);
     $('#board-place').removeEventListener('pointerdown', this.dragStartHandler);
@@ -57,6 +60,16 @@ export class GameView {
     window.removeEventListener('blur', this.dragCancelHandler);
     Object.values(this.boards).forEach((board) => board?.destroy());
     this.drag = null;
+  }
+
+  deactivate() {
+    this.#closeStory();
+    this.#clearShotNotice();
+    this.shotToken += 1;
+    this.hold = null;
+    this.deadlineAt = null;
+    this.state = null;
+    this.narrator.reset();
   }
 
   setReactions(list) {
@@ -76,6 +89,8 @@ export class GameView {
     $('#btn-rematch').addEventListener('click', () => this.send({ t: 'rematch' }));
     $('#btn-leave').addEventListener('click', () => this.onLeave());
     $('#btn-leave-over').addEventListener('click', () => this.onLeave());
+    $('#btn-story')?.addEventListener('click', () => this.#openStory());
+    $('#story-close')?.addEventListener('click', () => this.#closeStory());
     $('#btn-copy').addEventListener('click', async () => {
       const link = `${location.origin}/?sala=${this.state?.room ?? ''}`;
       try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast(link, 8000); }
@@ -118,7 +133,10 @@ export class GameView {
   // ------------------------------------------------------------------ render
   render(s) {
     const prev = this.state;
+    if (s.status !== 'over' || s.room !== prev?.room || s.round !== prev?.round) this.#closeStory();
+    if (s.status !== 'battle' || s.room !== prev?.room || s.round !== prev?.round) this.#clearShotNotice();
     this.state = s;
+    $('#screen-game').dataset.phase = s.status;
     if (s.status === 'waiting' || s.status === 'placing') { this.hold = null; this.shotToken += 1; }
     const g = s.game;
     const isPlayer = s.you === 'A' || s.you === 'B';
@@ -129,8 +147,7 @@ export class GameView {
     $('#spectators').textContent = s.spectators ? `👁 ${s.spectators}` : '';
     $('#spectators').hidden = !s.spectators;
     this.deadlineAt = s.timeLeft != null ? performance.now() + s.timeLeft : null;
-    this.timerKind = s.status === 'placing' ? 'Colocación' : 'Tu turno';
-    if (s.status === 'battle' && g.turn !== me) this.timerKind = 'Turno rival';
+    this.timerKind = s.status === 'placing' ? 'Colocación' : '';
 
     this.#players(s);
     this.#banner(s, me);
@@ -155,6 +172,7 @@ export class GameView {
     if (s.status === 'over') this.#result(s, me);
     this.#feedback(prev, s, me);
     this.#tick();
+    if (s.status === 'battle' && prev?.status !== 'battle' && window.scrollY > 0) window.scrollTo(0, 0);
   }
 
   #players(s) {
@@ -199,27 +217,32 @@ export class GameView {
       else text = g.ready[me] ? `${capitalize(t.fleet)} lista. Esperando a ${name(other(me))}…` : `Coloca tu ${t.fleet}. Pulsa R o el botón para girar la ${t.unit === 'barco' ? 'unidad' : 'unidad'}.`;
     } else if (s.status === 'battle') {
       mine = g.turn === me;
-      text = !me ? `Turno de ${name(g.turn)}.` : mine ? `Tu turno: elige una casilla en ${t.area}.` : `Turno de ${name(g.turn)}…`;
-      const last = this.#describeShot(s);
-      if (last) text = `${last} ${text}`;
+      text = !me ? `Turno de ${name(g.turn)}` : mine ? 'Tu turno' : 'Turno rival';
     } else if (s.status === 'over') {
       text = me ? (g.winner === me ? '¡Victoria!' : 'Derrota.') : `Ganó ${name(g.winner)}.`;
       mine = g.winner === me;
     }
-    b.textContent = text;
+    if (b.textContent !== text) b.textContent = text;
     b.classList.toggle('mine', mine);
   }
 
-  #describeShot(s) {
-    const shot = s.game?.lastShot;
-    if (!shot) return '';
-    const t = termsFor(s.biome);
-    const who = shot.by === s.you ? 'Disparaste' : `${s.players[shot.by]?.name ?? '?'} disparó`;
-    const where = `${String.fromCharCode(65 + shot.col)}${shot.row + 1}`;
-    const what = shot.result === 'miss' ? t.miss : shot.result === 'hit' ? '¡tocado!' : `¡${t.sunk}! (${shot.ship?.name ?? t.unit})`;
-    const extra = shot.by === s.you && shot.result !== 'miss' && s.status === 'battle'
-      && s.game?.hitKeepsTurn && s.game?.turn === shot.by ? ' ¡Impacto! Tienes otro disparo.' : '';
-    return `${who} a ${where}: ${what}.${extra}`;
+  #showShotNotice(s, me, shot) {
+    this.#clearShotNotice();
+    const notice = $('#shot-notice');
+    if (!notice) return;
+    const who = !me ? shot.by : shot.by === me ? 'Tú' : 'Rival';
+    const cell = `${String.fromCharCode(65 + shot.col)}${shot.row + 1}`;
+    const what = shot.result === 'miss' ? 'Fallo' : shot.result === 'hit' ? 'Impacto' : capitalize(termsFor(s.biome).sunk);
+    notice.textContent = `${who} ${cell} · ${what}`;
+    this.shotNoticeTimer = setTimeout(() => this.#clearShotNotice(), 2600);
+    this.shotNoticeTimer.unref?.();
+  }
+
+  #clearShotNotice() {
+    if (this.shotNoticeTimer === null) return;
+    clearTimeout(this.shotNoticeTimer);
+    this.shotNoticeTimer = null;
+    $('#shot-notice').textContent = '';
   }
 
   // ------------------------------------------------------------------ colocación
@@ -491,7 +514,7 @@ export class GameView {
     this.#paintBattle(this.state, me);
   }
 
-  /** Racha de aciertos y destellos: solo adornos, nunca cambian el estado del juego (todo se apaga en Ajustes). */
+  /** Aviso visual de la racha de aciertos. */
   #flourish(s, me, shot, targetBoard) {
     if (!me || shot.by !== me) return;
     const key = `${s.room}:${s.round}`;
@@ -499,13 +522,36 @@ export class GameView {
     this.streak.n = shot.result === 'miss' ? 0 : this.streak.n + 1;
     const r = targetBoard.container.getBoundingClientRect();
     if (this.streak.n >= 2) popText(`¡Racha ×${this.streak.n}!`, { x: r.left + r.width / 2, y: r.top + r.height * 0.18 });
-    if (s.game.status === 'over' && s.game.winner === me && shot.result === 'sunk') screenFlash('#ffffff', { peak: 0.55, ms: 480 }); // último golpe
-    else if (shot.result === 'sunk') screenFlash('#ff9a3c', { peak: 0.16, ms: 220 });
   }
 
-  /** Historia (narración, datos, fuentes, preguntas) de una misión, desde el catálogo del servidor. */
-  #storyOf(m) {
-    return this.hooks.catalog()?.campaigns?.find((c) => c.id === m.campaignId)?.missions.find((x) => x.id === m.missionId)?.story ?? null;
+  #campaignOf(m) {
+    if (m) return this.hooks.catalog()?.campaigns?.find((c) => c.id === m.campaignId);
+  }
+
+  #missionOf(m, campaign = this.#campaignOf(m)) {
+    return campaign?.missions.find((x) => x.id === m.missionId);
+  }
+
+  #openStory() {
+    if (this.state?.status !== 'over') return;
+    const m = this.state.mission;
+    const campaign = this.#campaignOf(m);
+    const def = this.#missionOf(m, campaign);
+    const dialog = $('#story-dialog');
+    if (!def?.story || dialog.open) return;
+    $('#story-mission').textContent = `${m.campaignTitle} · ${def.title}`;
+    $('#story-adaptation').hidden = !def.twist || m.fiction;
+    const body = renderStoryDetails($('#story-body'), def.story);
+    const actions = guideActions(campaign, def);
+    if (actions) body.append(el('h4', {}, 'Material complementario'), actions);
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+    dialog.scrollTop = 0;
+  }
+
+  #closeStory() {
+    const dialog = $('#story-dialog');
+    if (!dialog?.open) return;
+    if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
   }
 
   #missionBar(s) {
@@ -567,6 +613,9 @@ export class GameView {
     const next = $('#btn-next-mission');
     next.hidden = true;
     const m = s.mission; const r = s.result?.mission;
+    const def = this.#missionOf(m);
+    const story = def?.story;
+    this.#studyResult(s, story, Boolean(won && r));
     box.hidden = !(m && r && me);
     if (me) {
       const key = `${s.room}:${s.round}`;
@@ -576,7 +625,6 @@ export class GameView {
     if (!m || !r || !me) return;
     const stars = el('div', { class: 'stars', role: 'img', 'aria-label': `${r.stars} de 3 estrellas` },
       [1, 2, 3].map((n) => el('span', { class: n <= r.stars ? 'on' : '' }, '★')));
-    const def = this.hooks.catalog()?.campaigns?.find((c) => c.id === m.campaignId)?.missions.find((x) => x.id === m.missionId);
     add(box,
       el('h3', {}, won ? 'Misión cumplida' : 'Misión fallida'),
       stars,
@@ -586,7 +634,6 @@ export class GameView {
     if (won && m.next && (r.saved || this.hooks.signedIn?.())) { next.hidden = false; next.onclick = () => this.hooks.onNextMission(m); }
     if (!won) return;
 
-    const story = def?.story;
     if (story && !m.fiction) box.append(el('p', { class: 'muted small story-real' }, story.real));
     const lamina = this.hooks.catalog()?.laminas?.find((l) => l.id === `${m.campaignId}-${m.missionId}`);
     if (lamina) {
@@ -596,18 +643,32 @@ export class GameView {
           el('button', { type: 'button', class: 'btn small', onclick: () => this.hooks.onLamina?.(lamina) }, 'Ver y descargar'),
           this.hooks.signedIn?.() ? null : el('div', { class: 'muted small' }, 'Inicia sesión para guardarla en tu galería.'))));
     }
-    if (settings.get().aula && story?.quiz?.length) {
-      const key = `${s.room}:${s.round}`;
-      if (this.quiz.key !== key) { this.quiz = { key, node: renderQuiz(el('div', { class: 'quiz' }), story.quiz, (answers) => this.hooks.quiz(m.campaignId, m.missionId, answers), (r) => { if (r.newAchievements?.length) this.hooks.onAchievements(r.newAchievements); }) }; }
-      box.append(this.quiz.node);
-    }
+  }
+
+  #studyResult(s, story, won) {
+    const quiz = $('#result-quiz');
+    const canAnswer = Boolean(won && settings.get().aula && story?.quiz?.length);
+    $('#result-study').hidden = !story;
+    $('#result-docs').hidden = !story;
+    quiz.hidden = !canAnswer;
+    const key = `${s.room}:${s.round}`;
+    if (!canAnswer || this.quizKey === key) return;
+    this.quizKey = key;
+    quiz.open = false;
+    const { campaignId, missionId } = s.mission;
+    renderQuiz($('#result-quiz-body'), story.quiz,
+      (answers) => this.hooks.quiz(campaignId, missionId, answers),
+      (r) => { if (r.newAchievements?.length) this.hooks.onAchievements(r.newAchievements); });
   }
 
   // ------------------------------------------------------------------ sonido y reloj
   #feedback(prev, s, me) {
     const shot = s.game?.lastShot;
     const key = shot ? `${s.room}:${s.round}:${shot.by}${shot.row},${shot.col}` : null;
-    if (key && key !== this.lastKey && prev) this.sound.play(shot.result === 'miss' ? 'miss' : shot.result);
+    if (key && key !== this.lastKey && prev) {
+      this.sound.play(shot.result === 'miss' ? 'miss' : shot.result);
+      if (s.status === 'battle') this.#showShotNotice(s, me, shot);
+    }
     this.lastKey = key;
     if (me && s.status === 'battle' && s.game.turn === me && !(prev?.status === 'battle' && prev.game.turn === me)) this.sound.play('turn');
     if (me && s.status === 'over' && prev?.status !== 'over') this.sound.play(s.game.winner === me ? 'win' : 'lose');
@@ -619,7 +680,8 @@ export class GameView {
     if (this.deadlineAt == null) { t.hidden = true; return; }
     const left = Math.max(0, Math.ceil((this.deadlineAt - performance.now()) / 1000));
     t.hidden = false;
-    t.textContent = `${this.timerKind} · ${left} s`;
+    const text = this.timerKind ? `${this.timerKind} · ${left} s` : `${left} s`;
+    if (t.textContent !== text) t.textContent = text;
     t.classList.toggle('warn', left <= 5);
   }
 }

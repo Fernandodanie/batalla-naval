@@ -131,8 +131,12 @@ export class Lobby {
 
   /** Actualiza los puntos mostrados (después de una partida). */
   async reloadUser() {
-    if (!this.signedIn || !session.token) return;
-    try { this.setIdentity({ kind: 'user', user: (await api.me()).user }); } catch { /* ignorar */ }
+    const token = session.token;
+    if (!this.signedIn || !token) return;
+    try {
+      const { user } = await api.me();
+      if (session.token === token) this.setIdentity({ kind: 'user', user });
+    } catch { /* conserva la última ficha verificada */ }
   }
 
   // ---------------------------------------------------------------- listas

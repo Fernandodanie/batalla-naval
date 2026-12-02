@@ -46,11 +46,14 @@ test('la generación de audios coincide con el texto militar y la voz se activa 
 test('la lectura fragmentada avisa al empezar y solo termina tras el último fragmento', () => {
   const utterances = [];
   globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
-  globalThis.speechSynthesis = { getVoices: () => [], cancel() {}, speak: (u) => utterances.push(u) };
+  globalThis.speechSynthesis = { getVoices: () => [{ name: 'Microsoft Jorge', lang: 'es-MX' }], cancel() {}, speak: (u) => utterances.push(u) };
   settings.set({voice:true});
   const seen=[]; const off=onSpeech(v=>seen.push(v));
   const text='Aseguren el perímetro. '.repeat(18).trim();
   assert.equal(speak(text), true);
+  assert.equal(utterances[0].rate, 1.4);
+  assert.equal(utterances[0].pitch, 0.88);
+  assert.equal(utterances[0].voice.name, 'Microsoft Jorge');
   utterances[0].onstart();
   assert.deepEqual(seen, [true]);
   let i=0;

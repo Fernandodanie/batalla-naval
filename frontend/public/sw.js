@@ -8,7 +8,7 @@
  * Al cambiar archivos del frontend, sube VERSION (así se renueva la caché) y revisa que SHELL los incluya:
  * la prueba frontend/test/sw.test.js falla si falta alguno.
  */
-const VERSION = 'bn-0.9.6-pulido-visual-voz-v2';
+const VERSION = 'bn-0.9.10-portada';
 const SHELL_CACHE = `${VERSION}-shell`;
 const API_CACHE = `${VERSION}-api`;
 
@@ -24,10 +24,12 @@ const SHELL = [
   'img/atlas-16.json', 'img/atlas-16.png', 'img/atlas-32.json', 'img/atlas-32.png',
   'img/narrador-chaco.png', 'img/narrador-corso.png', 'img/narrador-litoral.png', 'img/narrador-siglo19.png',
   'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png', 'img/tile-jungle-0.png',
+  'video/login/naval.jpg',
   'img/tile-jungle-1.png', 'img/tile-jungle-2.png', 'img/tile-jungle-3.png', 'img/tile-land-0.png',
   'img/tile-land-1.png', 'img/tile-land-2.png', 'img/tile-land-3.png', 'img/tile-pirate-0.png',
   'img/tile-pirate-1.png', 'img/tile-pirate-2.png', 'img/tile-pirate-3.png', 'img/tile-water-0.png',
   'img/tile-water-1.png', 'img/tile-water-2.png', 'img/tile-water-3.png',
+  'img/terrain-water.png', 'img/terrain-pirate.png', 'img/terrain-jungle.png',
 ];
 
 /**

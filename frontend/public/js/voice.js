@@ -1,4 +1,5 @@
 import { settings } from './settings.js';
+import { sound } from './sound.js';
 
 /**
  * Lectura en voz alta de la narración. Dos caminos:
@@ -12,6 +13,8 @@ export const voiceAvailable = () => synthAvailable() || clips.size > 0;
 
 // ---------- audios grabados ----------
 const CLIPS_DIR = 'audio/voz/';
+const CLIP_REVISION = 'pausas-1';
+const SPEECH_RATE = 1.4;
 let clips = new Set(); // ids de los textos que tienen audio
 let clipAudio = null;  // el <audio> que suena ahora
 
@@ -43,8 +46,8 @@ const stopClip = () => {
   if (!clipAudio) return;
   const a = clipAudio;
   clipAudio = null;
-  a.onplaying = a.onended = a.onerror = null;
-  try { a.pause(); } catch { /* ya estaba detenido */ }
+  a.onplaying = a.onwaiting = a.onpause = a.onended = a.onerror = null;
+  try { a.pause(); a.removeAttribute?.('src'); a.load?.(); } catch { /* ya estaba detenido */ }
 };
 
 /** Preferencia de voces: español de Latinoamérica/Bolivia primero, luego cualquier español. */
@@ -124,31 +127,45 @@ export const speakable = (text) => String(text ?? '').replace(/[★☆→←▸�
 // Quien quiera enterarse de cuándo se habla (la música baja mientras se lee la narración).
 const listeners = new Set();
 let current = null; // la lectura en curso: solo su final apaga el aviso (cancelar una lectura dispara el «fin» de la anterior tarde)
-const emit = (speaking) => { for (const fn of listeners) { try { fn(speaking); } catch { /* un oyente roto no debe cortar la voz */ } } };
+const emit = (speaking, scope) => {
+  for (const fn of listeners) { try { fn(speaking, scope); } catch { /* un oyente roto no debe cortar la voz */ } }
+};
 
-/** Avisa con `fn(true)` al empezar a leer y `fn(false)` al terminar o cortarse. Devuelve la función para dejar de escuchar. */
+/** Avisa del inicio, pausa y fin del audio junto con el ámbito que lo solicitó. */
 export function onSpeech(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export const speechPending = (scope) => current !== null && (scope === undefined || current.scope === scope);
 
-/** Corta cualquier lectura en curso. */
-export function stopSpeaking() {
-  const was = current;
-  current = null;
-  stopClip();
-  if (synthAvailable()) globalThis.speechSynthesis.cancel();
-  if (was) emit(false);
+function audible(token, on) {
+  if (current !== token || token.audible === on) return;
+  token.audible = on;
+  emit(on, token.scope);
 }
 
-/** Lee con voz del dispositivo, sin exagerar el tono y con pausas entre oraciones largas. */
-function speakSynth(clean) {
+function finish(token, cancel = false) {
+  if (current !== token) return false;
+  clearTimeout(token.timer);
+  current = null;
+  if (token.clip) stopClip();
+  else if (cancel) globalThis.speechSynthesis?.cancel();
+  emit(false, token.scope);
+  return true;
+}
+
+/** Corta la lectura del ámbito indicado. Sin ámbito, corta toda narración. */
+export function stopSpeaking(scope) {
+  if (speechPending(scope)) finish(current, true);
+}
+
+/** Lee con voz del dispositivo y encadena los fragmentos largos en cuanto termina cada uno. */
+function speakSynth(clean, scope) {
   if (!synthAvailable()) return false;
   const synth = globalThis.speechSynthesis;
-  synth.cancel();
   const { voice: v, male, natural } = pickNarratorVoice(synth.getVoices?.() ?? []);
-  const token = { kind: 'synth' };
+  const token = { scope, audible: false };
   const pending = speechChunks(clean);
   if (!pending.length) return false;
   current = token;
-  const done = () => { if (current === token) { current = null; emit(false); } };
+  const done = () => finish(token);
   const next = () => {
     if (current !== token) return;
     const part = pending.shift();
@@ -156,14 +173,17 @@ function speakSynth(clean) {
     const u = new globalThis.SpeechSynthesisUtterance(part);
     u.lang = v?.lang ?? 'es-419';
     if (v) u.voice = v;
-    // Un oficial transmite serenidad y autoridad, no un efecto de voz artificial.
-    // Las voces neurales ya tienen sus propias curvas de entonación.
-    u.rate = 1.25;
-    u.pitch = natural ? 1 : (male ? 0.96 : 0.98);
+    u.rate = SPEECH_RATE;
+    u.pitch = male ? 0.88 : natural ? 0.95 : 0.92;
     u.volume = 1;
-    u.onstart = () => { if (current === token && !token.started) { token.started = true; emit(true); } };
+    u.onstart = u.onresume = () => audible(token, true);
+    u.onpause = () => audible(token, false);
     u.onend = () => { if (current === token) next(); };
     u.onerror = done;
+    // Algunos motores anuncian soporte y luego omiten los eventos si falta una voz.
+    clearTimeout(token.timer);
+    token.timer = setTimeout(() => finish(token, true), Math.max(9000, part.length * 140));
+    token.timer.unref?.();
     try { synth.speak(u); } catch { done(); }
   };
   next();
@@ -171,17 +191,35 @@ function speakSynth(clean) {
 }
 
 /** Reproduce el audio grabado; si no se puede (archivo ausente, sin permiso para sonar), cae a la voz del navegador. */
-function speakClip(id, clean) {
-  const token = { clip: id };
+function speakClip(id, clean, scope) {
+  const token = { clip: id, scope, audible: false };
   current = token;
-  const a = new globalThis.Audio(`${CLIPS_DIR}${id}.mp3`);
-  clipAudio = a;
-  const done = () => { if (current === token) { current = null; stopClip(); emit(false); } };
-  const fallback = () => { if (current === token) { current = null; stopClip(); speakSynth(clean); } };
-  a.onplaying = () => { if (current === token) emit(true); };
-  a.onended = done;
-  a.onerror = fallback;
-  Promise.resolve(a.play()).catch(fallback);
+  const fallback = () => {
+    if (!finish(token)) return;
+    if (!token.started) speakSynth(clean, scope);
+  };
+  const watch = () => {
+    clearTimeout(token.timer);
+    token.timer = setTimeout(fallback, 8000);
+    token.timer.unref?.();
+  };
+  try {
+    const a = new globalThis.Audio(`${CLIPS_DIR}${id}.mp3?v=${CLIP_REVISION}`);
+    clipAudio = a;
+    a.preservesPitch = true;
+    a.playbackRate = SPEECH_RATE;
+    a.onplaying = () => {
+      if (current !== token) return;
+      token.started = true;
+      clearTimeout(token.timer);
+      audible(token, true);
+    };
+    a.onwaiting = a.onpause = () => { if (current === token) { audible(token, false); watch(); } };
+    a.onended = () => finish(token);
+    a.onerror = fallback;
+    watch();
+    Promise.resolve(a.play()).catch(fallback);
+  } catch { fallback(); }
   return true;
 }
 
@@ -189,15 +227,14 @@ function speakClip(id, clean) {
  * Lee un texto. Sin `force`, solo si el jugador activó la voz en Ajustes.
  * @returns {boolean} true si se pidió la lectura
  */
-export function speak(text, { force = false } = {}) {
-  if (!voiceAvailable() || (!force && !settings.get().voice)) return false;
+export function speak(text, { force = false, scope } = {}) {
+  if (!voiceAvailable() || sound.muted || (!force && !settings.get().voice)) return false;
   const clean = speakable(text);
   if (!clean) return false;
-  stopClip();
+  stopSpeaking();
   const id = clipId(clean);
   if (clips.has(id) && typeof globalThis.Audio === 'function') {
-    if (synthAvailable()) globalThis.speechSynthesis.cancel();
-    return speakClip(id, clean);
+    return speakClip(id, clean, scope);
   }
-  return speakSynth(clean);
+  return speakSynth(clean, scope);
 }

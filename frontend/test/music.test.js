@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 
-const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/', pretendToBeVisual: true });
 Object.assign(globalThis, { document: dom.window.document, window: dom.window, localStorage: dom.window.localStorage });
 const { MusicDirector, TRACKS, SCREEN_TRACK, DUCK, trackGain } = await import('../public/js/music.js');
 const { settings } = await import('../public/js/settings.js');
@@ -16,7 +16,7 @@ function fakeEnv({ running = true, failFetch = false } = {}) {
   class Ctx {
     constructor() { made.created += 1; this.state = running ? 'running' : 'suspended'; this.currentTime = 10; this.destination = {}; }
     createGain() { const g = { gain: param(), connect() {}, disconnect() {} }; made.gains.push(g); return g; }
-    createBufferSource() { const s = { connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; }, loop: false }; made.sources.push(s); return s; }
+    createBufferSource() { const s = { connect() {}, disconnect() { this.disconnected = true; }, start() { this.started = true; }, stop() { this.stopped = true; }, loop: false }; made.sources.push(s); return s; }
     async decodeAudioData() { return { duration: 64 }; }
     async resume() { if (made.allowResume) this.state = 'running'; }
     async suspend() { this.state = 'suspended'; }
@@ -64,6 +64,7 @@ test('entrada → inicio → partida: una pista a la vez, con fundido, y vuelve 
   m.setScreen('game'); await tick(20);
   assert.equal(m.state.track, 'batalla');
   assert.equal(made.sources.length, 3);
+  assert.equal(made.sources[0].disconnected, true, 'no quedan tres pistas conectadas al encadenar fundidos');
   m.setScreen('home'); await tick(20);
   assert.equal(m.state.track, 'puerto');
   assert.equal(made.fetched.filter((s) => s === TRACKS.puerto.src).length, 1, 'cada archivo se descarga una sola vez');
@@ -146,11 +147,31 @@ test('un cambio de pantalla rápido no deja sonar la pista vieja (arranques pend
 
 test('duck baja y devuelve el volumen general; sin pista no falla', async () => {
   reset();
-  const { env } = fakeEnv();
+  const { env, made } = fakeEnv();
   const m = new MusicDirector({ env });
-  m.duck(true); // aún sin contexto: no pasa nada
+  m.duck(true);
   m.setScreen('home'); await tick(20);
+  assert.equal(made.gains[0].gain.value, DUCK, 'el contexto nuevo hereda la lectura en curso');
   m.duck(true);
   m.duck(false);
   assert.ok(DUCK > 0 && DUCK < 1);
+});
+
+test('al volver visible, reanuda la pista suspendida aunque conserve el mismo objetivo', async () => {
+  reset();
+  const { env, made } = fakeEnv();
+  const m = new MusicDirector({ env });
+  m.setScreen('game'); await tick(20);
+  try {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    assert.equal(m.state.ctx, 'suspended');
+    made.allowResume = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    await tick(20);
+    assert.equal(m.state.ctx, 'running');
+    assert.equal(m.state.track, 'batalla');
+    assert.equal(made.sources.length, 1);
+  } finally { delete document.hidden; }
 });

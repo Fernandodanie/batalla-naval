@@ -52,11 +52,34 @@ test('un texto con audio suena desde su .mp3 y avisa cuándo empieza y termina',
   const off = onSpeech((v) => seen.push(v));
   assert.equal(speak(text), true);
   const a = FakeAudio.made.at(-1);
-  assert.equal(a.src, `audio/voz/${clipId(text)}.mp3`);
+  assert.match(a.src, new RegExp(`^audio/voz/${clipId(text)}\\.mp3\\?v=`));
+  assert.equal(a.preservesPitch, true);
+  assert.equal(a.playbackRate, 1.4);
   assert.equal(a.paused, false);
   a.onended();
   assert.deepEqual(seen, [true, false]);
   off();
+});
+
+test('una pausa corta la animación y cerrar otro ámbito no interrumpe el clip', async () => {
+  noSynth(); settings.set({ voice: true });
+  globalThis.Audio = FakeAudio;
+  const scope = Symbol();
+  const text = 'Informe de combate.';
+  await loadClips(listOf([clipId(text)]));
+  const seen = [];
+  const off = onSpeech((on, from) => seen.push([on, from]));
+  try {
+    speak(text, { scope });
+    const audio = FakeAudio.made.at(-1);
+    stopSpeaking(Symbol());
+    assert.equal(audio.paused, false);
+    audio.onwaiting();
+    audio.onplaying();
+    stopSpeaking(scope);
+    assert.equal(audio.paused, true);
+    assert.deepEqual(seen, [[true, scope], [false, scope], [true, scope], [false, scope]]);
+  } finally { off(); stopSpeaking(); }
 });
 
 test('stopSpeaking corta el audio y una lectura nueva reemplaza a la anterior', async () => {
@@ -84,8 +107,29 @@ test('si el audio falla, se lee con la voz del navegador; un texto sin audio tam
   assert.deepEqual(spoken.map((u) => u.text), ['Con audio'], 'cayó a la síntesis');
   speak('Sin audio');
   assert.deepEqual(spoken.map((u) => u.text), ['Con audio', 'Sin audio']);
+  stopSpeaking();
   delete globalThis.Audio; noSynth();
   await loadClips(listOf([]));
+});
+
+test('si un clip se interrumpe y no hay síntesis, libera la atenuación de música y efectos', async () => {
+  noSynth();
+  globalThis.Audio = FakeAudio;
+  const text = 'Reporte de prueba.';
+  await loadClips(listOf([clipId(text)]));
+  const seen = [];
+  const off = onSpeech((v) => seen.push(v));
+  try {
+    speak(text);
+    const audio = FakeAudio.made.at(-1);
+    audio.onerror();
+    assert.equal(audio.paused, true);
+    assert.deepEqual(seen, [true, false]);
+  } finally {
+    off();
+    delete globalThis.Audio;
+    await loadClips(listOf([]));
+  }
 });
 
 test('el generador cubre las escenas de apertura y las frases de partida de todas las misiones', () => {
@@ -108,4 +152,5 @@ test('si ya se generaron los audios, index.json y los .mp3 coinciden con los tex
   const { clips } = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8'));
   const files = readdirSync(dir).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
   assert.deepEqual([...clips].sort(), files, 'cada id de index.json tiene su .mp3 y viceversa');
+  assert.deepEqual(files, collectTexts().map(({ id }) => id).sort(), 'todos los textos actuales usan sus grabaciones');
 });

@@ -21,16 +21,29 @@ let game = null;
 let lobby = null;
 let campaigns = null;
 let tabs = null;
+let screen = null;
+let roomPhase = null;
 let pendingMission = null; // misión que se inicia en cuanto el servidor confirme que salimos de la sala
 
 const loginBg = new LoginBackdrop($('#login-bg'));
 // Música de todo el juego (fuerte solo en la entrada; suave de fondo en el resto, ver js/music.js).
-// Mientras el navegador espera el primer toque en la entrada, el botón de sonido late.
-const music = new MusicDirector({ onWait: (waiting) => $('.login-sound')?.classList.toggle('needs-tap', waiting) });
+// El botón de sonido se destaca mientras el navegador espera el primer gesto.
+const music = new MusicDirector({ onWait: (waiting) => {
+  const button = $('.login-sound');
+  button.classList.toggle('needs-tap', waiting);
+  button.setAttribute('aria-pressed', String(!waiting && !sound.muted));
+  button.setAttribute('aria-label', waiting ? 'Activar música y sonido' : 'Música y sonido');
+} });
 globalThis.__bnMusic = music; // solo lectura (music.state): lo usan la prueba de punta a punta y la guía de depuración
-onSpeech((speaking) => music.duck(speaking)); // la música baja mientras se lee la narración en voz alta
+onSpeech((speaking) => { music.duck(speaking); sound.duck(speaking); });
 loadClips(); // audios grabados de la narración (audio/voz/); si no hay, se usa la voz del navegador
-settings.on(() => { loginBg.refresh(); music.sync(); }); // «Animaciones: sin animaciones» apaga el video de la entrada; la música sigue sus ajustes
+document.body.dataset.animations = settings.get().animations;
+settings.on(({ animations }) => {
+  document.body.dataset.animations = animations;
+  loginBg.refresh();
+  music.sync();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeaking(); });
 
 // Escenario de la partida o campaña → fondo (img/bg/bg-<nombre>.webp)
 const SCENE = { water: 'agua', land: 'tierra', jungle: 'selva', pirate: 'corsarios' };
@@ -45,6 +58,13 @@ function setScene(name) {
 
 function showScreen(name) {
   if (name !== 'welcome' && !lobby?.identity) name = 'welcome';
+  if (screen !== name) {
+    campaigns?.closeBriefing();
+    stopSpeaking();
+  }
+  if (screen === 'game' && name !== 'game') { game.deactivate(); roomPhase = null; }
+  screen = name;
+  $('#boot-status').hidden = true;
   $('#screen-welcome').hidden = name !== 'welcome';
   document.body.classList.toggle('hub', name === 'home' || name === 'campaign' || name === 'game'); // piel oscura de inicio, campañas y partida (ver «hub» en css/style.css)
   document.body.classList.toggle('in-game', name === 'game'); // en partida el fondo se oscurece más para que el tablero destaque
@@ -123,7 +143,10 @@ function bindSettings() {
   $$('.js-settings').forEach((b) => b.addEventListener('click', open));
   $('#set-anim').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { settings.set({ animations: b.dataset.v }); paint(); } });
   $('#set-shake').addEventListener('change', (e) => settings.set({ shake: e.target.checked }));
-  $('#set-narration').addEventListener('change', (e) => settings.set({ narration: e.target.checked }));
+  $('#set-narration').addEventListener('change', (e) => {
+    settings.set({ narration: e.target.checked });
+    if (screen === 'game') game.narrator.update(game.state, game.state?.you);
+  });
   $('#set-aula').addEventListener('change', (e) => settings.set({ aula: e.target.checked }));
   $('#set-voice').addEventListener('change', (e) => { settings.set({ voice: e.target.checked }); if (!e.target.checked) stopSpeaking(); });
   $('#set-music').addEventListener('change', (e) => { settings.set({ music: e.target.checked }); paint(); });
@@ -137,7 +160,19 @@ function bindSound() {
     if (!b.classList.contains('login-sound')) b.textContent = sound.muted ? '🔇' : '🔊';
     b.setAttribute('aria-pressed', String(!sound.muted));
   });
-  $$('.js-sound').forEach((b) => b.addEventListener('click', () => { sound.toggle(); paint(); music.sync(); }));
+  $$('.js-sound').forEach((b) => b.addEventListener('click', () => {
+    if (!b.classList.contains('needs-tap')) sound.toggle();
+    if (sound.muted) stopSpeaking(); else sound.unlock();
+    paint();
+    music.sync();
+  }));
+  const unlockEffects = (event) => {
+    if (event.target.closest?.('.js-sound') || sound.muted) return;
+    if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    sound.unlock();
+  };
+  for (const event of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(event, unlockEffects, true);
   paint();
 }
 
@@ -152,6 +187,8 @@ function bindNet() {
   });
   net.on('state', (s) => {
     if (!inRoom) { inRoom = true; showScreen('game'); history.replaceState(null, '', `?sala=${s.room}`); }
+    if ((roomPhase === 'over') !== (s.status === 'over')) music.setScreen(s.status === 'over' ? 'home' : 'game');
+    roomPhase = s.status;
     setScene(SCENE[s.biome] ?? 'agua');
     game.render(s);
     if (s.status === 'over') { lobby.reloadUser(); if (s.mission && s.result?.mission?.saved) campaigns.reload(); }
@@ -219,7 +256,10 @@ async function boot() {
     onAchievements: showAchievements,
     onLamina: (l) => campaigns.openLamina(l),
     quiz: (campaignId, missionId, answers) => api.quiz(campaignId, missionId, answers),
-    onNextMission: (m) => { pendingMission = m; net.send({ t: 'leave' }); },
+    onNextMission: (m) => {
+      const launch = () => { if (net.send({ t: 'leave' })) pendingMission = m; };
+      if (!campaigns.briefNext(m.campaignId, m.next, launch)) launch();
+    },
   };
   window.addEventListener('popstate', () => {
     if (lobby?.identity && !$('#screen-welcome').hidden) showScreen(inRoom ? 'game' : 'home');

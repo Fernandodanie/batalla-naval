@@ -8,7 +8,7 @@ test('el pulido visual se carga después del estilo existente, sin alterar JS', 
   const html = text('index.html');
   assert.ok(html.indexOf('css/style.css') < html.indexOf('css/pulido-visual.css'));
   const css = text('css/pulido-visual.css');
-  for (const rule of ['.board.px', '.ship-chip', '.narrator', '.login-bg::after', 'max-width: 760px', 'prefers-reduced-motion'])
+  for (const rule of ['.board.px', '.ship-chip', '.combat-narrator', '.login-bg::after', 'max-width: 760px', 'prefers-reduced-motion'])
     assert.ok(css.includes(rule), `falta ${rule}`);
   assert.doesNotMatch(css, /#board-place\s*\{[^}]*pointer-events:\s*none/, 'no se desactiva la interacción del tablero');
 });
@@ -25,6 +25,19 @@ test('16 tiles animados preservan PNG 32×32 y atlas originales siguen disponibl
     const meta = JSON.parse(text(`img/atlas-${tile}.json`));
     assert.ok(statSync(new URL(`img/atlas-${tile}.png`, pub)).size > 1000);
     assert.ok(meta.sprites && Object.keys(meta.sprites).length > 10);
+  }
+});
+
+test('mar, costa corsaria y selva usan una superficie completa sin bucles de fondo', () => {
+  const css = text('css/style.css');
+  for (const biome of ['water', 'pirate', 'jungle']) {
+    const path = `img/terrain-${biome}.png`;
+    const b = readFileSync(new URL(path, pub));
+    assert.equal(b.readUInt32BE(16), 256, `ancho ${biome}`);
+    assert.equal(b.readUInt32BE(20), 256, `alto ${biome}`);
+    const rule = css.split(`.board[data-biome="${biome}"] .terrain {`)[1]?.split('}')[0];
+    assert.ok(rule?.includes(`url("../${path}") center / 100% 100% no-repeat`), `superficie ${biome}`);
+    assert.doesNotMatch(rule, /animation|transition/);
   }
 });
 

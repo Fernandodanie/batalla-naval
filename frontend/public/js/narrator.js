@@ -1,12 +1,10 @@
 import { $, add, clear, el } from './dom.js';
 import { settings } from './settings.js';
-import { onSpeech, speak, stopSpeaking } from './voice.js';
+import { onSpeech, speak, speechPending, stopSpeaking } from './voice.js';
 import { militaryText } from './military-voice.js';
 
 /**
- * Narración de las misiones: durante la partida muestra una frase corta cuando ocurre algo importante
- * (primer impacto, primera unidad hundida, mitad de la flota rival, victoria...), y en el modo aula agrega
- * lectura guiada antes de la misión y preguntas al ganar.
+ * Narración de voz para los hitos del combate. El contexto y la lectura guiada están en la ficha de misión.
  * Los textos vienen del servidor (backend/src/content); aquí solo se decide cuándo mostrarlos.
  */
 
@@ -36,60 +34,24 @@ export function eventsReached(s, me) {
   return out;
 }
 
-/** Escribe un texto letra a letra; devuelve una función para completarlo de golpe. */
-export function typeInto(node, text, { cps = 70, instant = false, onDone = () => {} } = {}) {
-  if (instant || !text) { node.textContent = text; onDone(); return () => {}; }
-  let i = 0;
-  const id = setInterval(() => {
-    i += 1;
-    node.textContent = text.slice(0, i);
-    if (i >= text.length) { clearInterval(id); onDone(); }
-  }, 1000 / cps);
-  id.unref?.();
-  return () => { clearInterval(id); node.textContent = text; onDone(); };
-}
+const CAMPAIGN_PORTRAITS = new Set(['chaco', 'siglo19', 'corso', 'litoral']);
 
-/**
- * Narrador con cara: un oficial por campaña (hoja de 6 cuadros en img/narrador-<campaña>.png).
- * Cuadros: 0 boca cerrada · 1 entreabierta · 2 abierta («a») · 3 redonda («o») · 4 parpadeo · 5 cabeceo.
- * Mientras habla mueve la boca (cuadros 1-3 al azar, con algún parpadeo); en reposo queda en el 0 y parpadea de vez en cuando.
- */
-export const NARRATOR_SPRITES = Object.freeze({ chaco: 'chaco', siglo19: 'siglo19', corso: 'corso', litoral: 'litoral' });
-const FRAMES = 6;
-const MOUTH = [1, 2, 3, 2, 1, 3, 2, 1];
-
+/** Retrato pixel art de seis cuadros. CSS anima la boca mientras se reproduce la voz. */
 export class Avatar {
-  /** @param {HTMLElement|null} node */
-  constructor(node) { this.node = node; this.talking = false; this.timer = null; this.frame = 0; this.n = 0; this.campaign = null; }
+  constructor(node) { this.node = node; }
 
-  /** Cambia de personaje según la campaña (si no hay uno para ella, el panel se queda sin cara). */
   setCampaign(id) {
-    if (!this.node || id === this.campaign) return;
-    this.campaign = id;
-    const sprite = NARRATOR_SPRITES[id];
-    this.node.hidden = !sprite;
-    if (sprite) this.node.style.backgroundImage = `url("img/narrador-${sprite}.png")`;
-    this.#draw(0);
+    const available = CAMPAIGN_PORTRAITS.has(id);
+    if (this.node && id !== this.campaign) {
+      this.node.hidden = !available;
+      this.node.style.backgroundImage = available ? `url("img/narrador-${id}.png")` : '';
+      this.campaign = id;
+    }
+    return available;
   }
 
-  #draw(f) {
-    this.frame = f;
-    // Hoja de 6 cuadros en horizontal: el cuadro f ocupa de f/(6-1) a (f+1)/6 del ancho
-    this.node?.style.setProperty('background-position', `${(f / (FRAMES - 1)) * 100}% 0`);
-  }
-
-  /** Empieza o termina de hablar. Con animaciones apagadas (o «reducir movimiento») la cara no se mueve. */
   setTalking(on) {
-    on = Boolean(on) && settings.get().animations !== 'off';
-    if (on === this.talking) return;
-    this.talking = on;
-    clearInterval(this.timer);
-    this.timer = null;
-    if (!this.node) return;
-    this.node.classList.toggle('talking', on);
-    if (!on) { this.#draw(0); return; }
-    this.timer = setInterval(() => { this.n += 1; this.#draw(this.n % 11 === 10 ? 4 : MOUTH[this.n % MOUTH.length]); }, 130);
-    this.timer.unref?.();
+    this.node?.classList.toggle('talking', on);
   }
 }
 
@@ -126,7 +88,6 @@ export function renderQuiz(box, quiz, grade, onDone = () => {}) {
   const answers = quiz.map(() => null);
   const check = el('button', { type: 'button', class: 'btn small primary', disabled: true }, 'Comprobar');
   const result = el('p', { class: 'quiz-result', role: 'status' });
-  box.append(el('h4', {}, 'Preguntas'));
   quiz.forEach((q, i) => {
     const name = `quiz-${i}-${Math.random().toString(36).slice(2, 7)}`;
     box.append(el('fieldset', { class: 'quiz-q' },
@@ -161,71 +122,51 @@ export function renderQuiz(box, quiz, grade, onDone = () => {}) {
   return box;
 }
 
-/** Panel de narración dentro de la pantalla de partida. */
+/** Voz y retrato de combate, sin controles encima del tablero. */
 export class Narrator {
   /** @param {{getStory:(m:object)=>object|null}} deps */
   constructor({ getStory }) {
     this.getStory = getStory;
     this.key = null;
     this.fired = new Set();
-    this.lines = [];
-    this.finish = () => {};
-    this.hidden = false; // el jugador lo ocultó con la «×» (hasta la próxima misión)
+    this.scope = Symbol();
+    this.slot = $('#narrator');
     this.avatar = new Avatar($('#n-avatar'));
-    this.typing = false;   // el texto se está escribiendo
-    this.speaking = false; // la voz está leyendo
-    onSpeech((on) => { this.speaking = on; this.#syncAvatar(); });
-    $('#n-close')?.addEventListener('click', () => { this.hidden = true; this.#visible(false); });
-    $('#n-facts')?.addEventListener('click', () => this.openFacts());
-    $('#n-text')?.addEventListener('click', () => this.finish());
-    $('#story-close')?.addEventListener('click', () => { const d = $('#story-dialog'); if (d.close) d.close(); else d.removeAttribute('open'); });
+    this.unsubscribe = onSpeech((on, scope) => {
+      if (scope === this.scope) this.avatar.setTalking(on);
+    });
   }
 
-  #visible(v) { const p = $('#narrator'); if (p) p.hidden = !v; }
+  reset() {
+    stopSpeaking(this.scope);
+    this.key = null;
+    this.fired.clear();
+    this.avatar.setTalking(false);
+    if (this.slot) this.slot.hidden = true;
+  }
 
-  /** La cara mueve la boca mientras se escribe el texto o suena la voz. */
-  #syncAvatar() { this.avatar.setTalking(this.typing || this.speaking); }
+  destroy() {
+    this.reset();
+    this.unsubscribe();
+  }
 
-  /** Se llama en cada estado nuevo de la sala. */
   update(s, me) {
-    const key = s.mission ? `${s.room}:${s.round}:${s.mission.campaignId}:${s.mission.missionId}` : null;
+    const key = s?.mission ? `${s.room}:${s.round}:${s.mission.campaignId}:${s.mission.missionId}` : null;
     if (key !== this.key) {
-      this.key = key; this.fired = new Set(); this.lines = []; this.hidden = false; this.finish(); stopSpeaking();
-      this.typing = false; this.speaking = false; this.#syncAvatar();
-      const log = $('#n-log'); if (log) clear(log);
+      this.reset();
+      this.key = key;
     }
-    this.currentMission = s.mission;
-    this.avatar.setCampaign(s.mission?.campaignId ?? null);
-    const story = s.mission ? this.getStory(s.mission) : null;
-    if (!key || !story || !me || !settings.get().narration) { this.#visible(false); return; }
+    const story = key ? this.getStory(s.mission) : null;
+    const portrait = this.avatar.setCampaign(s?.mission?.campaignId ?? null);
+    const narrate = story && (me === 'A' || me === 'B') && settings.get().narration;
+    if (this.slot) this.slot.hidden = !(narrate && portrait && s.status === 'battle');
+    if (!narrate || s.status !== 'battle') {
+      stopSpeaking(this.scope);
+      return;
+    }
     const fresh = eventsReached(s, me).filter((k) => !this.fired.has(k));
-    for (const k of fresh) this.fired.add(k);
-    const texts = fresh.map((k) => ({ event: k, text: story.events?.[k] })).filter((item) => Boolean(item.text));
-    $('#n-meta').textContent = `${story.date} · ${story.place}`;
-    if (texts.length) this.#show(texts);
-    this.#visible(!this.hidden && this.lines.length > 0);
-  }
-
-  #show(texts) {
-    this.lines.push(...texts.map(({ text }) => text));
-    const log = clear($('#n-log'));
-    for (const t of this.lines.slice(-4, -1)) log.append(el('li', {}, t));
-    const { event, text: last } = texts.at(-1);
-    this.finish();
-    const sr = $('#n-sr');
-    speak(militaryText(last, event));
-    if (sr) sr.textContent = last; // lector de pantalla: la frase completa, una sola vez (el texto visible se escribe letra a letra)
-    const reduce = settings.get().animations === 'off';
-    this.typing = !reduce;
-    this.#syncAvatar();
-    this.finish = typeInto($('#n-text'), last, { instant: reduce, onDone: () => { this.typing = false; this.#syncAvatar(); } });
-  }
-
-  openFacts() {
-    const story = this.getStory?.(this.currentMission ?? {}) ?? null;
-    if (!story) return;
-    renderStoryDetails($('#story-body'), story);
-    const d = $('#story-dialog');
-    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    for (const event of fresh) this.fired.add(event);
+    const event = fresh.findLast((k) => story.events?.[k]);
+    if (event && !speechPending()) speak(militaryText(story.events[event], event), { scope: this.scope });
   }
 }

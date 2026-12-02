@@ -20,12 +20,15 @@ export async function restoreIdentity() {
 
 /** Pantalla de entrada: iniciar sesión, crear cuenta (en el mismo formulario) o entrar como invitado. */
 export class Welcome {
+  #pending = false;
+
   /** @param {{onSignedIn:(user:object)=>void, onGuest:(g:{name:string, avatar:string})=>void, onBack:()=>void}} deps */
   constructor({ onSignedIn, onGuest, onBack }) {
     this.onSignedIn = onSignedIn;
     this.onGuest = onGuest;
     this.onBack = onBack;
     this.mode = 'login';
+    this.stage = 'cover';
     this.avatar = '';
     this.upgrade = false;
     this.#bind();
@@ -44,9 +47,10 @@ export class Welcome {
 
   /**
    * Prepara la pantalla cada vez que se muestra.
-   * @param {{upgrade?:boolean, guest?:{name:string, avatar:string}|null}} opts  upgrade: un invitado viene a crear cuenta o iniciar sesión
+   * @param {{upgrade?:boolean, guest?:{name:string, avatar:string}|null, stage?:'cover'|'access'}} opts
+   *   upgrade: un invitado viene a crear cuenta o iniciar sesión (abre directamente el acceso).
    */
-  open({ upgrade = false, guest = null } = {}) {
+  open({ upgrade = false, guest = null, stage } = {}) {
     this.upgrade = upgrade;
     $('#auth-cancel').hidden = !upgrade;
     $('#auth-pass').value = '';
@@ -55,7 +59,43 @@ export class Welcome {
       $('#guest-name').value = guest.name;
       if (guest.avatar) this.#selectAvatar(guest.avatar);
     }
-    this.setMode('login');
+    const targetStage = stage ?? (upgrade ? 'access' : 'cover');
+    this.setMode('login', { focus: false });
+    this.setStage(targetStage, { focus: !globalThis.matchMedia?.('(pointer: coarse)').matches });
+  }
+
+  /** Alterna entre la portada cinematográfica (`cover`) y el panel de acceso (`access`). */
+  setStage(stage, { focus = true } = {}) {
+    const openAccess = stage === 'access';
+    this.stage = openAccess ? 'access' : 'cover';
+    const root = $('#screen-welcome');
+    if (root) root.dataset.stage = this.stage;
+    const play = $('#welcome-play');
+    if (play) play.setAttribute('aria-expanded', String(openAccess));
+    const access = $('#welcome-access');
+    if (access) {
+      access.setAttribute('aria-hidden', String(!openAccess));
+      access.inert = !openAccess;
+      if (openAccess) access.scrollTop = 0;
+    }
+    const back = $('#welcome-back');
+    if (back) back.hidden = this.upgrade;
+    if (!openAccess) {
+      this.#showGuestForm(false);
+      this.#clearAuthErrors();
+      this.#setPassVisible(false);
+    }
+    if (focus) {
+      if (openAccess) {
+        if (access) void access.offsetWidth;
+        $('#auth-email')?.focus();
+        globalThis.requestAnimationFrame?.(() => {
+          if (this.stage === 'access' && !$('#screen-welcome')?.hidden) $('#auth-email')?.focus();
+        });
+      } else {
+        play?.focus();
+      }
+    }
   }
 
   /** Alterna entre «Iniciar sesión» y «Crear cuenta» sin salir de la pantalla. */
@@ -100,6 +140,19 @@ export class Welcome {
       $(sel).addEventListener('click', onAvatarClick);
       $(sel).addEventListener('keydown', onAvatarKey);
     }
+
+    $('#welcome-play')?.addEventListener('click', () => {
+      this.setStage('access', { focus: !globalThis.matchMedia?.('(pointer: coarse)').matches });
+    });
+    $('#welcome-back')?.addEventListener('click', () => {
+      if (!this.#pending) this.setStage('cover');
+    });
+    $('#screen-welcome')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.stage === 'access' && !this.upgrade && !this.#pending) {
+        e.preventDefault();
+        this.setStage('cover');
+      }
+    });
 
     $('#auth-switch').addEventListener('click', () => this.setMode(this.mode === 'login' ? 'register' : 'login'));
     $('#auth-cancel').addEventListener('click', () => this.onBack());
@@ -188,6 +241,7 @@ export class Welcome {
   }
 
   async #submitAuth() {
+    if (this.#pending) return;
     this.#clearAuthErrors();
     const email = $('#auth-email').value.trim().toLowerCase();
     const username = $('#auth-user').value.trim();
@@ -201,8 +255,19 @@ export class Welcome {
       return this.#showAuthError('credenciales_invalidas');
     }
 
+    const registering = this.mode === 'register';
+    const form = $('#auth-form');
+    const submit = $('#auth-submit');
+    const status = $('#auth-status');
+    const controls = [submit, $('#auth-switch'), $('#auth-cancel'), $('#welcome-back'), $('#btn-guest'), $('#guest-submit')].filter(Boolean);
+    this.#pending = true;
+    controls.forEach((control) => { control.disabled = true; });
+    form.setAttribute('aria-busy', 'true');
+    submit.textContent = registering ? 'Creando cuenta…' : 'Entrando…';
+    status.textContent = submit.textContent;
+
     try {
-      const res = this.mode === 'register'
+      const res = registering
         ? await api.register({ email, username, password, avatar: this.avatar })
         : await api.login({ email, password });
       session.save(res.token);
@@ -211,6 +276,12 @@ export class Welcome {
       this.onSignedIn(res.user);
     } catch (e) {
       this.#showAuthError(e instanceof ApiError ? e.code : 'error');
+    } finally {
+      this.#pending = false;
+      controls.forEach((control) => { control.disabled = false; });
+      form.removeAttribute('aria-busy');
+      submit.textContent = registering ? 'Crear cuenta' : 'Entrar';
+      status.textContent = '';
     }
   }
 }

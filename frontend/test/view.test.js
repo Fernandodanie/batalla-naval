@@ -193,7 +193,29 @@ test('pantallas de entrada (#screen-welcome) y principal (#screen-home): sin ses
     assert.equal($('#screen-welcome #create-form'), null, 'nada de crear partida en la entrada');
     assert.equal($('#screen-welcome #rooms'), null, 'nada de salas en la entrada');
     assert.equal($('#screen-welcome #leaderboard'), null, 'nada de ranking en la entrada');
-    assert.equal(document.activeElement, $('#auth-email'), 'foco inicial en el correo');
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'inicia en portada cinematográfica');
+    assert.equal($('#welcome-access').getAttribute('aria-hidden'), 'true', 'el acceso permanece oculto en la portada');
+    assert.equal(document.activeElement, $('#welcome-play'), 'foco inicial en el botón JUGAR');
+
+    // Al pulsar JUGAR se abre el panel de acceso y al pulsar Portada regresa sin recargar.
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access', 'JUGAR abre el acceso');
+    assert.equal($('#welcome-access').getAttribute('aria-hidden'), 'false');
+    assert.equal($('#welcome-back').hidden, false, 'muestra botón para volver a la portada');
+    assert.equal(document.activeElement, $('#auth-email'), 'foco en el correo al abrir el acceso');
+
+    $('#welcome-back').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'volver regresa a la portada');
+    assert.equal($('#welcome-access').getAttribute('aria-hidden'), 'true');
+    assert.equal(document.activeElement, $('#welcome-play'), 'devuelve foco a JUGAR');
+
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access');
+    $('#screen-welcome').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'Escape regresa a la portada');
+    assert.equal(document.activeElement, $('#welcome-play'));
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access');
 
     // Si alguien intenta mostrar 'home' o 'game' sin identidad, se redirige a 'welcome'.
     showScreen('home');
@@ -223,22 +245,32 @@ test('pantallas de entrada (#screen-welcome) y principal (#screen-home): sin ses
     // Recargar conserva al invitado guardado.
     assert.deepEqual(await restoreIdentity(), { kind: 'guest', name: 'Grumete', avatar: meta.avatars[0] });
 
-    // 3. Botón de invitado «Iniciar sesión / Crear cuenta» lleva a #screen-welcome y permite volver o crear cuenta.
+    // 3. Botón de invitado «Iniciar sesión / Crear cuenta» lleva a #screen-welcome directamente en acceso y permite volver.
     $('#btn-upgrade').click();
     assert.equal(visible('#screen-welcome'), true);
+    assert.equal($('#screen-welcome').dataset.stage, 'access', 'upgrade abre directamente el acceso');
+    assert.equal($('#welcome-back').hidden, true, 'en upgrade se usa Volver al juego en lugar de Portada');
     assert.equal(visible('#screen-home'), false);
     assert.equal($('#auth-cancel').hidden, false, 'muestra botón Volver al juego');
     $('#auth-cancel').click();
     assert.equal(visible('#screen-home'), true, 'vuelve a la principal si cancela');
 
-    // Salir desde invitado borra al invitado y vuelve a la entrada.
+    // Salir desde invitado borra al invitado y vuelve a la portada.
     $('#btn-logout').click();
     assert.equal(visible('#screen-welcome'), true);
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'salir vuelve a la portada');
     assert.equal(visible('#screen-home'), false);
     assert.equal(guestStore.get(), null);
     assert.equal(await restoreIdentity(), null);
 
     // 4. Alternar entre «Iniciar sesión» y «Crear cuenta» en #screen-welcome.
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access');
+    $('#screen-welcome').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'Escape regresa a la portada');
+    assert.equal(document.activeElement, $('#welcome-play'));
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access');
     assert.equal($('#auth-user-field').hidden, true);
     assert.equal($('#auth-avatar-field').hidden, true);
     $('#auth-switch').click();
@@ -318,14 +350,17 @@ test('pantallas de entrada (#screen-welcome) y principal (#screen-home): sin ses
     assert.equal(sent[1].t, 'join');
     assert.equal(sent[1].room, 'ABCD');
 
-    // 5. Salir de la cuenta: limpia token y vuelve a #screen-welcome.
+    // 5. Salir de la cuenta: limpia token y vuelve a la portada.
     $('#btn-logout').click();
     assert.equal(visible('#screen-welcome'), true, 'salir vuelve a la entrada');
+    assert.equal($('#screen-welcome').dataset.stage, 'cover', 'salir regresa a la portada');
     assert.equal(visible('#screen-home'), false);
     assert.equal(session.token, null);
     assert.equal(await restoreIdentity(), null);
 
     // 6. Correo duplicado al intentar registrar otra cuenta con el mismo correo.
+    $('#welcome-play').click();
+    assert.equal($('#screen-welcome').dataset.stage, 'access');
     $('#auth-switch').click();
     $('#auth-email').value = 'capitana7@correo.bo';
     $('#auth-user').value = 'OtraCapitana';

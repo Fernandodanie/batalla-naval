@@ -103,11 +103,8 @@ describe('regla de disparo adicional en campañas', () => {
       assert.equal(placing.game.hitKeepsTurn, true, 'la misión activa la regla de acierto = disparo adicional');
       const room = srv.manager.get(placing.room);
       room.game.starter = 'A';
-      c.send({ t: 'ready', ships: placing.game.boards.A.ships.map((ship) => {
-        const first = ship.cells[0];
-        return { id: ship.id, row: Math.floor(first / placing.game.size), col: first % placing.game.size,
-          horizontal: ship.cells.length < 2 || ship.cells[1] === first + 1 };
-      }) });
+      // La posición inicial solo describe la flota. El cliente pide una propuesta antes de confirmarla.
+      await c.placeAndReady();
       let battle = await c.untilState((s) => s.status === 'battle');
       const target = room.game.boards.B.ships[0].cells[0];
       c.send({ t: 'fire', row: Math.floor(target / room.game.size), col: target % room.game.size });

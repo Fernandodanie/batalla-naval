@@ -55,6 +55,8 @@ test('la lista de campañas, la de misiones y la ficha no muestran «null» ni �
 test('la ficha de una misión real muestra resultado histórico, contexto con fuentes y avisa si es reinterpretación', () => {
   camps.view = null; camps.render();
   openMission('Guerra del Chaco', 0); // Boquerón
+  assert.equal($('#md-avatar').hidden, false);
+  assert.match($('#md-avatar').style.backgroundImage, /narrador-chaco\.png/);
   assert.match($('#md-real').textContent, /victoria paraguaya/i);
   assert.equal($('#md-real').hidden, false);
   assert.ok($$('#md-tags .tag.twist').length === 1, 'Boquerón es una reinterpretación');
@@ -94,12 +96,26 @@ test('modo aula: lectura por escenas y «Comenzar» solo se habilita en la últi
   assert.equal($('#md-next').hidden, true);
   $('#md-start').click();
   assert.deepEqual(started.at(-1), ['chaco', 1]);
+  assert.equal($('#mission-dialog').open, false);
 
   settings.set({ aula: false });
   camps.view = null; camps.render();
   openMission('Guerra del Chaco', 0);
   assert.equal($('#md-story').hidden, true);
   assert.equal($('#md-start').disabled, false);
+});
+
+test('siguiente misión muestra su briefing y solo continúa al confirmar', () => {
+  let startedNext = false;
+  assert.equal(camps.briefNext('chaco', 2, () => { startedNext = true; }), true);
+  assert.equal($('#mission-dialog').open, true);
+  assert.match($('#md-title').textContent, /Guerra del Chaco · 2\./);
+  $('#md-cancel').click();
+  assert.equal(startedNext, false);
+  camps.briefNext('chaco', 2, () => { startedNext = true; });
+  $('#md-start').click();
+  assert.equal($('#mission-dialog').open, false);
+  assert.equal(startedNext, true);
 });
 
 test('galería para invitados: 20 láminas en silueta, sin revelar títulos ni misiones ocultas', async () => {

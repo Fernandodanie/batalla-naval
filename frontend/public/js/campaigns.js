@@ -1,10 +1,10 @@
 import { api } from './api.js';
 import { $, add, clear, el, toast } from './dom.js';
 import { THUMB, canShareFiles, downloadLamina, downloadPack, laminaThumbUrl, renderLamina, shareLamina } from './laminas.js';
-import { downloadText, guideFileName, guideMarkdown, worksheetHtml } from './guide.js';
-import { renderStoryDetails } from './narrator.js';
+import { guideActions } from './guide.js';
+import { Avatar, renderStoryDetails } from './narrator.js';
 import { settings } from './settings.js';
-import { speak, stopSpeaking, voiceAvailable } from './voice.js';
+import { onSpeech, speak, speechPending, stopSpeaking, voiceAvailable } from './voice.js';
 import { militaryText } from './military-voice.js';
 
 const DIFF = { easy: 'IA fácil', normal: 'IA normal', hard: 'IA difícil', expert: 'IA experta' };
@@ -27,9 +27,22 @@ export class Campaigns {
     this.progress = null; // null = invitado
     this.view = null;     // id de la campaña abierta, o null = lista
     this.quota = null;
+    this.briefingScope = Symbol();
+    this.briefingAvatar = new Avatar($('#md-avatar'));
     $('#btn-achievements').addEventListener('click', () => this.openAchievements());
     $('#camp-back').addEventListener('click', () => { this.view = null; this.show('home'); }); // vuelve a la pestaña «Campañas» del inicio
-    $('#md-cancel').addEventListener('click', () => closeDialog($('#mission-dialog')));
+    const missionDialog = $('#mission-dialog');
+    const listen = $('#md-listen');
+    $('#md-cancel').addEventListener('click', () => this.closeBriefing());
+    missionDialog.addEventListener('cancel', () => stopSpeaking(this.briefingScope));
+    missionDialog.addEventListener('close', () => {
+      if (!missionDialog.open) stopSpeaking(this.briefingScope);
+    });
+    onSpeech((on, scope) => {
+      if (scope !== this.briefingScope) return;
+      this.briefingAvatar.setTalking(on);
+      listen.textContent = speechPending(scope) ? 'Detener lectura' : '🔊 Leer';
+    });
     $('#ad-close').addEventListener('click', () => closeDialog($('#achv-dialog')));
     $('#btn-gallery')?.addEventListener('click', () => this.openGallery());
     $('#camp-gallery')?.addEventListener('click', () => this.openGallery());
@@ -99,8 +112,9 @@ export class Campaigns {
         el('span', { class: 'camp-icon', 'aria-hidden': 'true' }, c.icon),
         el('span', { class: 'camp-text' },
           el('strong', {}, c.title, c.fiction ? el('span', { class: 'tag fiction' }, 'ficción') : null),
-          el('span', { class: 'muted small' }, `${c.subtitle} · ${c.missions.length} misiones`),
-          el('span', { class: 'small' }, this.progress ? `${done}/${c.missions.length} cumplidas · ${st}/${c.missions.length * 3} ★` : c.intro.slice(0, 90) + '…'))));
+          el('span', { class: 'camp-subtitle' }, `${c.subtitle} · ${c.missions.length} misiones`),
+          this.progress ? el('progress', { max: c.missions.length, value: done, 'aria-label': `Misiones completadas en ${c.title}` }) : null,
+          this.progress ? el('span', { class: 'small' }, `${done}/${c.missions.length} cumplidas · ${st}/${c.missions.length * 3} ★`) : null)));
     }
     body.append(grid);
   }
@@ -123,7 +137,22 @@ export class Campaigns {
     body.append(ul);
   }
 
-  #brief(c, m) {
+  closeBriefing() {
+    stopSpeaking(this.briefingScope);
+    const dialog = $('#mission-dialog');
+    if (dialog.open) closeDialog(dialog);
+  }
+
+  briefNext(campaignId, missionId, launch) {
+    const campaign = this.catalog?.campaigns.find((c) => c.id === campaignId);
+    const mission = campaign?.missions.find((m) => m.id === missionId);
+    if (mission) this.#brief(campaign, mission, launch);
+    return Boolean(mission);
+  }
+
+  #brief(c, m, launch = () => this.lobby.startMission(c.id, m.id)) {
+    this.closeBriefing();
+    this.briefingAvatar.setCampaign(c.id);
     $('#md-title').textContent = `${c.title} · ${m.id}. ${m.title}`;
     const story = m.story;
     const tags = clear($('#md-tags'));
@@ -145,14 +174,7 @@ export class Campaigns {
     const ctx = $('#md-context');
     ctx.hidden = !(story && (story.facts?.length || story.sources?.length));
     ctx.open = false;
-    if (!ctx.hidden) {
-      const body = renderStoryDetails($('#md-context-body'), story);
-      if (!c.fiction) {
-        add(body, el('div', { class: 'row wrap guide-actions' },
-          el('button', { type: 'button', class: 'btn small', onclick: () => downloadText(guideFileName(c, m), 'text/markdown', guideMarkdown(c, m)) }, 'Guía didáctica (.md)'),
-          el('button', { type: 'button', class: 'btn small', onclick: () => downloadText(guideFileName(c, m, 'hoja'), 'text/html', worksheetHtml(c, m)) }, 'Hoja de trabajo (imprimible)')));
-      }
-    }
+    if (!ctx.hidden) add(renderStoryDetails($('#md-context-body'), story), guideActions(c, m));
 
     // objetivos
     const ul = clear($('#md-objs'));
@@ -169,26 +191,32 @@ export class Campaigns {
     const scenes = settings.get().aula && story?.intro?.length ? story.intro : null;
     const listen = $('#md-listen');
     listen.hidden = !(scenes && voiceAvailable());
-    stopSpeaking();
     pager.hidden = !scenes;
     $('#md-briefing').hidden = Boolean(scenes);
     start.disabled = false;
     if (scenes) {
       let i = 0;
       const next = $('#md-next');
+      const read = (force = false) => {
+        speak(militaryText(scenes[i], `intro${Math.min(i, 1)}`), { force, scope: this.briefingScope });
+        listen.textContent = speechPending(this.briefingScope) ? 'Detener lectura' : '🔊 Leer';
+      };
       const paint = () => {
         $('#md-scene').textContent = scenes[i];
-        speak(militaryText(scenes[i], `intro${Math.min(i, 1)}`));
+        read();
         $('#md-page').textContent = `Escena ${i + 1} de ${scenes.length}`;
         const last = i === scenes.length - 1;
         next.hidden = last;
         start.disabled = !last;
       };
       next.onclick = () => { i = Math.min(scenes.length - 1, i + 1); paint(); };
-      listen.onclick = () => speak(militaryText(scenes[i], `intro${Math.min(i, 1)}`), { force: true });
+      listen.onclick = () => {
+        if (speechPending(this.briefingScope)) stopSpeaking(this.briefingScope);
+        else read(true);
+      };
       paint();
     }
-    start.onclick = () => { stopSpeaking(); closeDialog($('#mission-dialog')); this.lobby.startMission(c.id, m.id); };
+    start.onclick = () => { this.closeBriefing(); launch(); };
     openDialog($('#mission-dialog'));
   }
 

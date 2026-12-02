@@ -25,8 +25,9 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <main id="main">
+    <p id="boot-status" class="boot-status" role="status">Cargando Batalla Naval…</p>
     <!-- ================= Entrada (sin sesión ni invitado solo se ve esta pantalla) ================= -->
-    <section id="screen-welcome" class="screen" hidden aria-labelledby="welcome-title">
+    <section id="screen-welcome" class="screen" data-stage="cover" hidden aria-labelledby="welcome-title">
       <div id="login-bg" class="login-bg" aria-hidden="true"></div>
 
       <button class="login-sound js-sound" type="button" aria-label="Música y sonido" aria-pressed="true">
@@ -34,14 +35,29 @@
         <svg class="ico-off" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.6L12 18.5v-13L7.6 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
       </button>
 
-      <header class="brand">
-        <p class="welcome-kicker">Comando naval · tiempo real</p>
-        <h1 id="welcome-title">Batalla Naval</h1>
-        <p class="lead">Hunde la flota rival, contra otra persona o contra la IA.</p>
-      </header>
+      <div class="welcome-hero">
+        <header class="brand">
+          <p class="welcome-kicker">Estrategia táctica · Tiempo real</p>
+          <h1 id="welcome-title"><span>Batalla</span> <span>Naval</span></h1>
+          <p class="lead">Hunde la flota rival, contra otra persona o contra la IA.</p>
+        </header>
 
-      <div class="welcome-grid">
+        <div class="welcome-cta">
+          <button id="welcome-play" class="btn-play" type="button" aria-controls="welcome-access" aria-expanded="false">
+            <span class="btn-play-label">JUGAR</span>
+            <svg class="btn-play-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="welcome-access" class="welcome-grid" aria-hidden="true" inert>
         <section class="login-card" aria-labelledby="auth-title">
+          <div class="login-card-top">
+            <button id="welcome-back" class="welcome-back" type="button" aria-label="Volver a la portada">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+              <span>Portada</span>
+            </button>
+          </div>
           <form id="auth-form" autocomplete="on" novalidate>
             <h2 id="auth-title">Iniciar sesión</h2>
             <p class="login-sub">Guarda tu rango, campañas, láminas y logros.</p>
@@ -106,6 +122,7 @@
             </form>
           </div>
         </section>
+        <p id="auth-status" class="sr-only" role="status"></p>
       </div>
     </section>
 
@@ -123,8 +140,10 @@
         <div class="row wrap player-actions">
           <button id="btn-upgrade" class="btn small" type="button" hidden>Iniciar sesión / Crear cuenta</button>
           <button class="btn ghost small js-settings" type="button">Ajustes</button>
+          <button class="btn ghost small js-sound" type="button" aria-label="Sonido">🔊</button>
           <button id="btn-logout" class="btn ghost small" type="button">Salir</button>
         </div>
+        <span class="js-conn conn" data-s="connecting" role="status">Conectando…</span>
       </header>
 
       <nav class="hub-tabs" role="tablist" aria-label="Secciones">
@@ -178,7 +197,7 @@
             <h2 id="join-title">Entrar con código</h2>
             <p class="muted small">¿Te pasaron un código de 4 letras? Escríbelo para jugar o para mirar la partida.</p>
             <p id="invite" class="invite" hidden></p>
-            <form id="join-form" class="row">
+            <form id="join-form" class="row wrap">
               <input id="join-code" class="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" aria-label="Código de sala">
               <button class="btn primary" type="submit">Jugar</button>
               <button id="btn-spectate" class="btn" type="button">Mirar</button>
@@ -202,11 +221,6 @@
         </div>
         <div id="camp-tab-list"></div>
       </section>
-
-      <footer class="foot">
-        <span class="js-conn conn" data-s="connecting">Conectando…</span>
-        <button class="btn ghost small js-sound" type="button" aria-label="Sonido">🔊</button>
-      </footer>
     </section>
 
     <!-- ================= Campañas ================= -->
@@ -237,22 +251,11 @@
       <div id="players" class="players"></div>
       <div class="status-row">
         <p id="banner" class="banner" role="status" aria-live="polite"></p>
-        <span id="timer" class="timer" hidden></span>
+        <span id="timer" class="timer" role="timer" aria-label="Tiempo restante" hidden></span>
+        <p id="shot-notice" class="shot-notice" role="status"></p>
       </div>
 
       <div id="mission-bar" class="mission-bar" hidden></div>
-
-      <aside id="narrator" class="narrator" hidden aria-label="Narración de la misión">
-        <div id="n-avatar" class="n-avatar" aria-hidden="true"></div>
-        <p id="n-meta" class="n-meta muted small"></p>
-        <ul id="n-log" class="n-log" aria-hidden="true"></ul>
-        <p id="n-text" class="n-text" aria-hidden="true"></p>
-        <p id="n-sr" class="sr-only" role="status" aria-live="polite"></p>
-        <div class="row">
-          <button id="n-facts" class="btn ghost small" type="button">Datos y fuentes</button>
-          <button id="n-close" class="btn ghost small" type="button" aria-label="Ocultar la narración">×</button>
-        </div>
-      </aside>
 
       <section id="panel-waiting" class="sheet center" hidden>
         <h2>Esperando a tu rival</h2>
@@ -280,7 +283,12 @@
         <div class="boards">
           <div class="side" id="side-left">
             <h2 id="cap-left"></h2>
-            <div id="board-left" class="board-wrap"></div>
+            <div class="own-board">
+              <div id="board-left" class="board-wrap"></div>
+              <div id="narrator" class="combat-narrator" hidden aria-hidden="true">
+                <div id="n-avatar" class="n-avatar"></div>
+              </div>
+            </div>
             <ul id="fleet-left" class="fleet-mini"></ul>
             <p id="stats-left" class="muted small"></p>
           </div>
@@ -299,7 +307,17 @@
         <div id="mission-result" class="mission-result" hidden></div>
         <ul id="result-lines" class="result-lines"></ul>
         <p id="result-note" class="muted"></p>
-        <div class="row">
+        <div id="result-study" class="result-study" hidden>
+          <details id="result-quiz" class="result-study-card" hidden>
+            <summary>Cuestionario histórico</summary>
+            <div id="result-quiz-body" class="quiz"></div>
+          </details>
+          <section id="result-docs" class="result-study-card" aria-labelledby="result-docs-title" hidden>
+            <h3 id="result-docs-title">Datos y fuentes</h3>
+            <button id="btn-story" class="btn" type="button" aria-haspopup="dialog" aria-controls="story-dialog">Consultar contexto y fuentes</button>
+          </section>
+        </div>
+        <div class="row wrap">
           <button id="btn-next-mission" class="btn primary" type="button" hidden>Siguiente misión →</button>
           <button id="btn-rematch" class="btn primary" type="button">Revancha</button>
           <button id="btn-leave-over" class="btn" type="button">Volver al inicio</button>
@@ -317,22 +335,37 @@
   <dialog id="mission-dialog" aria-labelledby="md-title">
     <h2 id="md-title"></h2>
     <p id="md-tags" class="row wrap"></p>
-    <p id="md-real" class="md-real small" hidden></p>
-    <div id="md-story" class="md-story" hidden>
-      <p id="md-scene" class="md-scene"></p>
-      <div class="row"><span id="md-page" class="muted small"></span>
-        <button id="md-listen" class="btn ghost small" type="button" hidden aria-label="Leer esta escena en voz alta">🔊 Leer</button>
-        <button id="md-next" class="btn small" type="button">Siguiente →</button></div>
+    <div class="md-intro">
+      <div id="md-avatar" class="n-avatar" hidden aria-hidden="true"></div>
+      <div class="md-intro-text">
+        <p id="md-real" class="md-real small" hidden></p>
+        <div id="md-story" class="md-story" hidden>
+          <p id="md-scene" class="md-scene"></p>
+          <div class="row wrap"><span id="md-page" class="muted small"></span>
+            <button id="md-listen" class="btn ghost small" type="button" hidden aria-controls="md-scene">🔊 Leer</button>
+            <button id="md-next" class="btn small" type="button">Siguiente →</button></div>
+        </div>
+        <p id="md-command" class="md-command small" hidden></p>
+        <p id="md-briefing"></p>
+      </div>
     </div>
-    <p id="md-command" class="md-command small" hidden></p>
-    <p id="md-briefing"></p>
     <details id="md-context" class="md-context" hidden><summary>Contexto histórico y fuentes</summary><div id="md-context-body"></div></details>
     <h3 class="small">Objetivos</h3>
     <ul id="md-objs" class="objs"></ul>
     <p id="md-note" class="muted small"></p>
-    <div class="row">
+    <div class="row wrap dialog-actions">
       <button id="md-start" class="btn primary" type="button">Comenzar misión</button>
       <button id="md-cancel" class="btn ghost" type="button">Cancelar</button>
+    </div>
+  </dialog>
+
+  <dialog id="story-dialog" aria-labelledby="story-title">
+    <h2 id="story-title">Datos y fuentes</h2>
+    <p id="story-mission" class="muted"></p>
+    <p id="story-adaptation" class="invite" hidden>Esta misión permite un desenlace alternativo. El resultado histórico se indica a continuación.</p>
+    <div id="story-body"></div>
+    <div class="row dialog-actions">
+      <button id="story-close" class="btn" type="button" autofocus>Cerrar</button>
     </div>
   </dialog>
 
@@ -341,13 +374,6 @@
     <p id="ad-sum" class="muted small"></p>
     <div id="ad-list"></div>
     <div class="row"><button id="ad-close" class="btn" type="button">Cerrar</button></div>
-  </dialog>
-
-  <dialog id="story-dialog" class="wide" aria-labelledby="story-title">
-    <h2 id="story-title">Datos y fuentes</h2>
-    <div id="story-body"></div>
-    <p class="muted small">Textos pensados para el aula; si vas a usarlos con estudiantes, conviene que los revise una persona de historia.</p>
-    <div class="row"><button id="story-close" class="btn" type="button">Cerrar</button></div>
   </dialog>
 
   <dialog id="settings-dialog" aria-labelledby="set-title">
@@ -364,7 +390,7 @@
     <label class="check"><input id="set-voice" type="checkbox"><span>Narrador militar en voz alta <small id="set-voice-note" class="muted"></small></span></label>
     <label class="check"><input id="set-music" type="checkbox"><span>Música de fondo</span></label>
     <label class="range" for="set-music-vol"><span>Volumen de la música</span><input id="set-music-vol" type="range" min="0" max="100" step="5"></label>
-    <p class="muted small">La música suena fuerte solo en la pantalla de entrada; dentro del juego queda suave, de fondo, y baja sola cuando se lee la narración en voz alta. El botón 🔊 silencia música y efectos a la vez.</p>
+    <p class="muted small">Durante una lectura baja el volumen de fondo. El botón 🔊 silencia la música, los efectos y la voz.</p>
     <label class="check"><input id="set-aula" type="checkbox"><span>Modo aula: lectura guiada antes de la misión y preguntas al ganar</span></label>
     <div class="row"><button id="set-close" class="btn primary" type="button">Listo</button></div>
   </dialog>

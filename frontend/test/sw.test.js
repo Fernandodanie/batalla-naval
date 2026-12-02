@@ -55,8 +55,9 @@ test('SHELL incluye todo el código, las fuentes y las imágenes de la interfaz,
   const need = [
     ...walk('js/').filter((f) => f.endsWith('.js')).map((f) => `js/${f}`),
     ...walk('fonts/').filter((f) => f.endsWith('.woff2')).map((f) => `fonts/${f}`),
-    ...walk('img/').filter((f) => /^(atlas-\d+\.(png|json)|aim\.png|tile-.*\.png|icon-.*\.png|narrador-.*\.png)$/.test(f)).map((f) => `img/${f}`),
+    ...walk('img/').filter((f) => /^(atlas-\d+\.(png|json)|aim\.png|(?:tile|terrain)-.*\.png|icon-.*\.png|narrador-.*\.png)$/.test(f)).map((f) => `img/${f}`),
     'index.html', 'manifest.webmanifest', ...walk('css/').filter((f) => f.endsWith('.css')).map((f) => `css/${f}`),
+    'video/login/naval.jpg',
   ];
   const missing = need.filter((f) => !sw.SHELL.includes(f));
   assert.deepEqual(missing, [], `faltan en SHELL (agrégalos a frontend/public/sw.js y sube VERSION): ${missing.join(', ')}`);

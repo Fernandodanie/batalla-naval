@@ -31,7 +31,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
   container.append(at(el('span', { class: 'lbl corner' }), 1, 1));
   for (let c = 0; c < size; c++) container.append(at(el('span', { class: 'lbl col' }, colLabel(c)), 1, c + 2));
 
-  // Terreno animado (pixel art): detrás de las casillas, que son transparentes en modo píxel.
+  // El terreno pixel art queda debajo de las casillas transparentes.
   const terrain = at(el('div', { class: 'terrain', 'aria-hidden': 'true' }), 2, 2);
   terrain.style.setProperty('grid-area', `2 / 2 / ${size + 2} / ${size + 2}`);
   container.append(terrain);
@@ -82,7 +82,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
     const dead = state === 'sunk';
     const n = el('div', { class: `sprite${dead ? ' dead' : ''}${ghost ? ` ghost ${ghost}` : ''}` });
     const spec = atlas.ok ? unitSpec(tile, container.dataset.biome, ship.length, ship.id, !sp.horizontal, state) : null;
-    if (spec) applySprite(n, spec, { offset: ship.cells[0] });
+    if (spec) applySprite(n, spec);
     else n.style.setProperty('--img', unitImage(container.dataset.biome, ship.length, ship.id, !sp.horizontal));
     place(n, sp);
     return n;
@@ -116,7 +116,7 @@ export function createBoard(container, size, { onCell, onHover, onLeave, biome =
         want.set(`m:${i}:${kind}:${mode}`, () => {
           const n = el('div', { class: `mark ${kind}` });
           const fx = atlas.ok ? fxSpec(tile, kind === 'miss' ? MISS_FX[container.dataset.biome] ?? 'rippleMark' : kind === 'sunk' ? 'smoke' : 'fire') : null;
-          if (fx) applySprite(n, fx, { offset: i }); else n.style.setProperty('--img', markerImage(kind, container.dataset.biome));
+          if (fx) applySprite(n, fx); else n.style.setProperty('--img', markerImage(kind, container.dataset.biome));
           n.style.setProperty('grid-row', String(Math.floor(i / size) + 1));
           n.style.setProperty('grid-column', String((i % size) + 1));
           return n;

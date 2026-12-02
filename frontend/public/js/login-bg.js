@@ -63,7 +63,7 @@ export function browserCanAnimate() {
 export class LoginBackdrop {
   #root; #animate; #videos = []; #broken = new Set();
   #cur = -1; #active = false; #advancing = false; #warmed = false;
-  #timer = 0; #fadeTimer = 0; #unlockArmed = false;
+  #timer = 0; #fadeTimer = 0; #unlock = null;
 
   /**
    * @param {HTMLElement} root contenedor (`#login-bg`)
@@ -73,6 +73,7 @@ export class LoginBackdrop {
     this.#root = root;
     this.#animate = animate;
     document.addEventListener('visibilitychange', () => this.#onVisibility());
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => this.refresh());
   }
 
   /** Lo llama `showScreen`: true al mostrar la entrada, false al salir de ella. */
@@ -84,7 +85,7 @@ export class LoginBackdrop {
 
   /** Vuelve a evaluar si se anima (por ejemplo, tras cambiar «Animaciones» en Ajustes). */
   refresh() {
-    if (!this.#active) return;
+    if (!this.#active || this.#animate() === (this.#videos.length > 0)) return;
     this.#release();
     this.#begin();
   }
@@ -102,16 +103,18 @@ export class LoginBackdrop {
   #release() {
     clearTimeout(this.#timer);
     clearTimeout(this.#fadeTimer);
+    this.#clearUnlock();
     this.#advancing = false;
     this.#cur = -1;
     this.#warmed = false;
-    for (const v of this.#videos) {
+    const videos = this.#videos;
+    this.#videos = [];
+    for (const v of videos) {
       v.pause();
       v.removeAttribute('src');
       v.load();
       v.remove();
     }
-    this.#videos = [];
     this.#broken.clear();
   }
 
@@ -119,12 +122,16 @@ export class LoginBackdrop {
     if (this.#videos.length) return;
     CLIPS.forEach((clip, i) => {
       const v = el('video', {
-        class: 'login-clip', muted: true, playsinline: true, preload: i === 0 ? 'auto' : 'none',
-        tabindex: '-1', 'aria-hidden': 'true', disablepictureinpicture: true,
+        class: 'login-clip', autoplay: i === 0, muted: true, playsinline: true, preload: i === 0 ? 'auto' : 'none',
+        tabindex: '-1', 'aria-hidden': 'true', disablepictureinpicture: true, disableremoteplayback: true,
+        'webkit-playsinline': '', controlslist: 'nodownload noplaybackrate nofullscreen noremoteplayback',
       });
+      v.defaultMuted = true;
       v.muted = true; // el atributo solo no basta en algunos navegadores para permitir el autoplay
+      v.playsInline = true;
+      v.controls = false;
       v.src = clip.src;
-      v.addEventListener('error', () => this.#onBroken(i));
+      v.addEventListener('error', () => { if (this.#videos[i] === v) this.#onBroken(i); });
       v.addEventListener('ended', () => { if (this.#active && this.#cur === i) this.#advance(); });
       this.#videos.push(v);
       this.#root.append(v);
@@ -133,27 +140,30 @@ export class LoginBackdrop {
 
   // ---------------------------------------------------------------- reproducción
   async #playFirst() {
+    const videos = this.#videos;
     const usable = () => [...this.#videos.keys()].find((i) => !this.#broken.has(i));
     for (let i = usable(); i !== undefined; i = usable()) {
       if (await this.#show(i)) { this.#schedule(); return; }
-      if (!this.#active || !this.#broken.has(i)) return; // se salió de la entrada, o autoplay bloqueado (ya se armó el reintento)
+      if (!this.#active || videos !== this.#videos || !this.#broken.has(i)) return;
     }
   }
 
   /** Muestra el clip `i` con fundido sobre el actual. Devuelve false si el navegador no lo deja reproducir. */
   async #show(i) {
     const v = this.#videos[i];
-    if (!v || this.#broken.has(i)) return false;
+    if (!v || this.#broken.has(i) || document.hidden) return false;
     try { v.currentTime = 0; } catch { /* aún sin metadatos: arranca desde el principio igual */ }
     try {
       await v.play();
     } catch {
-      this.#armUnlock();
+      if (this.#active && this.#videos[i] === v && !this.#broken.has(i)) this.#armUnlock();
       return false;
     }
-    if (!this.#active || this.#videos[i] !== v || this.#broken.has(i)) { v.pause(); return false; } // se salió de la entrada, o el video falló, mientras cargaba
+    if (!this.#active || this.#videos[i] !== v || this.#broken.has(i) || document.hidden) { v.pause(); return false; }
+    this.#clearUnlock();
 
     const prev = this.#cur;
+    v.loop = false;
     if (prev >= 0 && prev !== i) this.#videos[prev]?.classList.remove('front'); // sigue visible debajo mientras entra el nuevo
     v.classList.add('on', 'front');
     this.#cur = i;
@@ -184,21 +194,26 @@ export class LoginBackdrop {
   }
 
   async #advance() {
-    if (!this.#active || this.#advancing || this.#cur < 0) return;
+    if (!this.#active || this.#advancing || this.#cur < 0 || document.hidden) return;
+    const videos = this.#videos;
     this.#advancing = true;
     clearTimeout(this.#timer);
     try {
       let n = nextIndex(this.#cur, this.#broken, this.#videos.length);
       while (n >= 0) {
         if (await this.#show(n)) { this.#schedule(); return; }
-        if (!this.#active || !this.#broken.has(n)) break; // salió de la entrada, o el navegador no deja reproducir
+        if (!this.#active || videos !== this.#videos) return;
+        if (!this.#broken.has(n)) break;
         n = nextIndex(this.#cur, this.#broken, this.#videos.length); // ese falló: se prueba con el que sigue
       }
       // No hay otro que mostrar (solo queda uno usable, o no se pudo): el actual se repite en vez de congelarse en el último cuadro.
       const v = this.#videos[this.#cur];
-      if (this.#active && v) { v.loop = true; v.play().catch(() => {}); }
+      if (this.#broken.has(this.#cur)) {
+        for (const clip of videos) { clip.classList.remove('on', 'front'); clip.pause(); }
+        this.#cur = -1;
+      } else if (!document.hidden && v) { v.loop = true; v.play().catch(() => {}); }
     } finally {
-      this.#advancing = false;
+      if (videos === this.#videos) this.#advancing = false;
     }
   }
 
@@ -209,27 +224,34 @@ export class LoginBackdrop {
 
   // ---------------------------------------------------------------- pestaña oculta y autoplay bloqueado
   #onVisibility() {
-    if (!this.#active || this.#cur < 0) return;
+    if (!this.#active || !this.#videos.length) return;
     const v = this.#videos[this.#cur];
     if (document.hidden) {
       clearTimeout(this.#timer);
-      v?.pause();
+      clearTimeout(this.#fadeTimer);
+      for (const clip of this.#videos) {
+        clip.pause();
+        if (clip !== v) clip.classList.remove('on', 'front');
+      }
     } else if (v) {
       v.play().then(() => this.#schedule()).catch(() => {});
-    }
+    } else this.#playFirst();
   }
 
   /** Si el navegador bloqueó el autoplay, se reintenta una vez con el primer toque o tecla. */
   #armUnlock() {
-    if (this.#unlockArmed) return;
-    this.#unlockArmed = true;
-    const retry = () => {
-      window.removeEventListener('pointerdown', retry);
-      window.removeEventListener('keydown', retry);
-      this.#unlockArmed = false;
-      if (this.#active && this.#cur < 0) this.#playFirst();
+    if (this.#unlock) return;
+    this.#unlock = (event) => {
+      if (event.type === 'pointerdown' && event.pointerType && event.pointerType !== 'mouse') return;
+      this.#clearUnlock();
+      if (this.#cur < 0) this.#playFirst(); else this.#advance();
     };
-    window.addEventListener('pointerdown', retry, { once: true });
-    window.addEventListener('keydown', retry, { once: true });
+    for (const event of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(event, this.#unlock, true);
+  }
+
+  #clearUnlock() {
+    if (!this.#unlock) return;
+    for (const event of ['pointerdown', 'pointerup', 'click', 'keydown']) window.removeEventListener(event, this.#unlock, true);
+    this.#unlock = null;
   }
 }

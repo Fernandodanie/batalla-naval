@@ -4,6 +4,8 @@
  *  - hoja de trabajo imprimible (HTML autónomo; se imprime o se guarda como PDF desde el navegador).
  * Las respuestas correctas NO están en el catálogo: la guía invita a contestar en el juego (modo aula), que las corrige y explica.
  */
+import { el } from './dom.js';
+
 const LETTERS = 'abcdefghij';
 
 /** Escapa texto para HTML. */
@@ -68,7 +70,15 @@ export function worksheetHtml(campaign, mission) {
   .meta { color: #444; } .who { display: flex; gap: 24px; margin: 12px 0; } .who span { flex: 1; border-bottom: 1px solid #111; padding-bottom: 14px; }
   .line { border-bottom: 1px solid #999; height: 26px; } .opts { list-style: none; padding-left: 12px; } .box { border: 1px solid #111; min-height: 70px; padding: 4px; }
   .tl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tl div { border: 1px solid #111; min-height: 90px; padding: 4px; } .tl b { display: block; }
-  .small { color: #555; font-size: 12px; } @media print { body { margin: 0; } .noprint { display: none; } }
+  .small { color: #555; font-size: 12px; } ul.small { overflow-wrap: anywhere; }
+  @page { margin: 13mm 15mm; }
+  @media print {
+    body { max-width: none; margin: 0; padding: 0; }
+    .noprint { display: none; }
+    h1, h2 { break-after: avoid; }
+    li, .who, .tl, .answer { break-inside: avoid; }
+    p { orphans: 3; widows: 3; }
+  }
 </style></head><body>
 <p class="noprint small">Para guardar como PDF: Imprimir → «Guardar como PDF».</p>
 <h1>${esc(mission.title)}</h1>
@@ -78,16 +88,26 @@ export function worksheetHtml(campaign, mission) {
 <p>${esc(mission.briefing)}</p>
 <p><b>Qué pasó de verdad:</b> ${esc(plainReal(s.real))}</p>
 ${(s.facts ?? []).length ? `<ul>${s.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-${(s.glossary ?? []).length ? `<h2>2. Vocabulario</h2><ul>${s.glossary.map((g) => `<li><b>${esc(g.term)}:</b> ${esc(g.def)}</li>`).join('')}</ul><p>Escribe con tus palabras una de estas definiciones:</p>${lines(2)}` : ''}
+${(s.glossary ?? []).length ? `<h2>2. Vocabulario</h2><ul>${s.glossary.map((g) => `<li><b>${esc(g.term)}:</b> ${esc(g.def)}</li>`).join('')}</ul><div class="answer"><p>Escribe con tus palabras una de estas definiciones:</p>${lines(2)}</div>` : ''}
 <h2>3. Ordena el hecho</h2>
 <div class="tl"><div><b>Antes</b></div><div><b>Durante</b></div><div><b>Después</b></div></div>
 ${q ? `<h2>4. Responde</h2><ol>${q}</ol>` : ''}
 <h2>5. Reflexiona</h2>
-${discussion(mission).slice(0, 2).map((d) => `<p>${esc(d)}</p>${lines(3)}`).join('')}
+${discussion(mission).slice(0, 2).map((d) => `<div class="answer"><p>${esc(d)}</p>${lines(3)}</div>`).join('')}
 ${(s.sources ?? []).length ? `<h2>Fuentes</h2><ul class="small">${s.sources.map((x) => `<li>${esc(x.title)}${x.url ? ` — ${esc(x.url)}` : ''}</li>`).join('')}</ul>` : ''}
 <p class="small">Material generado por Batalla Naval. Contenido pendiente de revisión por una persona de historia.</p>
 </body></html>`;
   return html;
+}
+
+/** Las mismas descargas en el briefing y en la ficha histórica del resultado. */
+export function guideActions(campaign, mission) {
+  if (campaign.fiction || !mission.story) return null;
+  return el('div', { class: 'row wrap guide-actions' },
+    el('button', { type: 'button', class: 'btn small', onclick: () =>
+      downloadText(guideFileName(campaign, mission), 'text/markdown', guideMarkdown(campaign, mission)) }, 'Guía didáctica (.md)'),
+    el('button', { type: 'button', class: 'btn small', onclick: () =>
+      downloadText(guideFileName(campaign, mission, 'hoja'), 'text/html', worksheetHtml(campaign, mission)) }, 'Hoja de trabajo (imprimible)'));
 }
 
 /** Descarga un texto como archivo. */

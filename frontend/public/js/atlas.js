@@ -65,30 +65,12 @@ export const unitSpec = (tile, biome, length, id, vertical, state) =>
   spec(atlas.sheets[tile], `${biome}/${slotOf(length, id)}/${vertical ? 'v' : 'h'}/${state}`);
 export const fxSpec = (tile, name) => spec(atlas.sheets[tile], `fx/${name}`);
 
-// ------------------------------------------------------------------ animación por cuadros (steps)
-const live = new Set();
-let timer = null;
-
-function tick() {
-  for (const a of live) {
-    if (!a.node.isConnected) { if (a.seen) live.delete(a); continue; }
-    a.seen = true;
-    a.f = (a.f + 1) % a.spec.frames;
-    a.node.style.backgroundPosition = a.spec.pos(a.f);
-  }
-  if (!live.size) { clearInterval(timer); timer = null; }
-}
-
-/** Pinta un nodo con un sprite y, si tiene varios cuadros, lo anima en bucle (respetando prefers-reduced-motion). */
-export function applySprite(node, sp, { offset = 0 } = {}) {
+/** Pinta el cuadro fijo de una unidad, ficha o marcador permanente. */
+export function applySprite(node, sp) {
   node.classList.add('px');
   node.style.backgroundImage = sp.image;
   node.style.backgroundSize = sp.size;
   node.style.backgroundPosition = sp.pos(0);
-  if (sp.frames > 1 && !reduced()) {
-    live.add({ node, spec: sp, f: offset % sp.frames, seen: false });
-    if (!timer) { timer = setInterval(tick, 190); timer.unref?.(); }
-  }
 }
 
 /** Reproduce un efecto una sola vez sobre un nodo (proyectil, salpicadura, explosión...) y lo quita al terminar. */

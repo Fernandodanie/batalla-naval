@@ -46,6 +46,7 @@ test('con voz desactivada no lee, salvo que se pida expresamente (botón «Leer�
   assert.equal(log.spoken.length, 0);
   assert.equal(speak('hola', { force: true }), true);
   assert.equal(log.spoken.length, 1);
+  stopSpeaking();
 });
 
 test('con voz activada corta la lectura anterior, elige voz en español y lee el texto limpio', () => {
@@ -53,12 +54,12 @@ test('con voz activada corta la lectura anterior, elige voz en español y lee el
   settings.set({ voice: true });
   assert.equal(speak('Primera frase ★'), true);
   assert.equal(speak('Segunda frase'), true);
-  assert.equal(log.cancels, 2, 'cancela antes de cada lectura');
+  assert.equal(log.cancels, 1, 'solo cancela cuando reemplaza una lectura');
   assert.deepEqual(log.spoken.map((u) => u.text), ['Primera frase', 'Segunda frase']);
   assert.equal(log.spoken[0].lang, 'es-MX');
   assert.equal(log.spoken[0].voice.name, 'b');
   assert.equal(speak('   '), false, 'un texto vacío no se lee');
   stopSpeaking();
-  assert.equal(log.cancels, 3, 'un texto vacío no interrumpe una lectura en curso; stopSpeaking sí');
+  assert.equal(log.cancels, 2, 'un texto vacío conserva la lectura en curso');
   clearSynth();
 });

@@ -52,7 +52,6 @@ test('sin API de animación (jsdom) o con animaciones desactivadas, los efectos 
   await fx.muzzle(rect(0, 0), 'land');
   await fx.ripple({ x: 5, y: 5 }, 30);
   await fx.popText('¡Racha ×2!', { x: 10, y: 10 });
-  await fx.screenFlash();
   assert.equal(nodes(), 0, 'jsdom no anima: no queda nada colgado');
 
   settings.set({ animations: 'off' });
@@ -62,17 +61,17 @@ test('sin API de animación (jsdom) o con animaciones desactivadas, los efectos 
   assert.equal(nodes(), 0);
 });
 
-test('con animaciones «ligeras» no hay adornos (ondas, racha, destello, fogonazo)', async () => {
+test('con animaciones «ligeras» se omiten la onda, la racha y el fogonazo', async () => {
   settings.set({ animations: 'light' });
   // Simula un navegador que sí anima, para comprobar que el nivel decide y no la falta de API.
   let created = 0;
   dom.window.Element.prototype.animate = function animate() { created += 1; const a = { onfinish: null, oncancel: null }; setTimeout(() => a.onfinish?.(), 0); return a; };
   try {
-    await Promise.all([fx.muzzle(rect(0, 0)), fx.ripple({ x: 1, y: 1 }, 30), fx.popText('x', { x: 1, y: 1 }), fx.screenFlash()]);
+    await Promise.all([fx.muzzle(rect(0, 0)), fx.ripple({ x: 1, y: 1 }, 30), fx.popText('x', { x: 1, y: 1 })]);
     assert.equal(created, 0, 'ningún adorno en modo ligero');
     settings.set({ animations: 'full' });
-    await Promise.all([fx.muzzle(rect(0, 0)), fx.popText('x', { x: 1, y: 1 }), fx.screenFlash()]);
-    assert.ok(created >= 3, 'con animaciones completas sí se crean');
+    await Promise.all([fx.muzzle(rect(0, 0)), fx.ripple({ x: 1, y: 1 }, 30), fx.popText('x', { x: 1, y: 1 })]);
+    assert.equal(created, 3, 'un efecto breve de cada tipo en animaciones completas');
     assert.equal(nodes(), 0, 'y se retiran solos al terminar');
   } finally { delete dom.window.Element.prototype.animate; }
 });
